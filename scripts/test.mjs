@@ -275,3 +275,40 @@ test('New mock articles can be opened privately even after publishing a real ent
  }
  assert.doesNotMatch(await (await lib.handle(request(''),db,true)).text(),/last-visible-edge/)
 })
+
+test('Hosted preview renders B2.2 without Studio privileges and keeps private data isolated',async()=>{
+ const {default:worker}=await import('data:text/javascript;base64,'+Buffer.from(bundle(true)).toString('base64'));
+ const files={author:'Test',bio:'',revision:'1',posts:{[sample.slug]:lib.writePost(sample)}};
+ const env={BUCKET:{async get(key){
+  if(key==='journal/owner')return {text:async()=>'owner'};
+  if(key==='journal/files.json')return {json:async()=>files};
+  return null;
+ }}};
+ const get=(path,user)=>{const req=request(path);if(user)req.headers.set('oai-authenticated-user-id',user);return worker.fetch(req,env)};
+ const payload=async(path,user)=>{
+  const response=await get(path,user);assert.equal(response.status,200);
+  const html=await response.text();
+  const match=html.match(/<script type="application\/json" id="payload">([\s\S]*?)<\/script>/);
+  assert.ok(match,'Reader received the empty fallback instead of the collection index');
+  return JSON.parse(match[1]);
+ };
+ for(const user of [undefined,'reader']){
+  const index=await payload('',user);
+  assert.equal(index.editor,false);assert.equal(index.example,true);
+  assert.equal(index.posts.length,lib.examples.length);
+  assert.equal(new Set(index.posts.map(p=>p.label)).size,4);
+  assert.ok(!index.posts.some(p=>p.slug===sample.slug));
+  const lead=index.pics[index.posts[0].id][0];
+  if(lead.startsWith('/samples/'))assert.equal((await get(lead.slice(1),user)).status,200);
+  for(const path of ['studio/','api/library','api/github'])assert.equal((await get(path,user)).status,403);
+  assert.equal((await get('images/test.png',user)).status,404);
+  assert.equal((await get('posts/a-note/',user)).status,404);
+  assert.equal((await get('posts/one-turn/?examples=1',user)).status,200);
+  assert.doesNotMatch(await (await get('feed.xml',user)).text(),/<item>/);
+ }
+ files.posts[sample.slug]=lib.writePost({...sample,draft:false,image:''});
+ const published=await payload('');
+ assert.equal(published.example,false);assert.deepEqual(published.posts.map(p=>p.slug),[sample.slug]);
+ assert.equal((await payload('?examples=1')).example,true);
+ assert.equal((await payload('','owner')).editor,true);
+});
