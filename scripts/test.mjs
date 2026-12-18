@@ -56,17 +56,20 @@ test('Long text, changing collections, many entries, one unillustrated line',()=
  const d=lib.transform({entries},'/');assert.equal(d.posts.length,66);assert.equal(d.posts[0].id,'none');assert.equal(d.posts[0].html,'');assert.equal(d.posts[0].dek,'One short line.');
  assert.match(lib.page(d,'','https://journal.test/'),/posts\/note-65/);
 });
-test('Owner workspace persistence and conflict detection',async()=>{
+import {accessConfig,accessFetch,signedRequest,signAccess} from './test-access.mjs';
+test('Owner workspace persistence and conflict detection',async t=>{
+ accessFetch(t);
  const {default:worker}=await import('data:text/javascript;base64,'+Buffer.from(bundle(true)).toString('base64'));
- const files=new Map(),env={BUCKET:{async get(key){return files.get(key)},async put(k,v){const value={text:()=>v,json:()=>JSON.parse(v),etag:'1'};files.set(k,value);return value}}};
- async function run(p,body=null,user='a'){const r=request(p,body);if(user)r.headers.set('oai-authenticated-user-id',user);return worker.fetch(r,env)}
+ const files=new Map(),env={...accessConfig(),BUCKET:{async get(key){return files.get(key)},async put(k,v){const value={text:()=>v,json:()=>JSON.parse(v),etag:'1'};files.set(k,value);return value}}};
+ async function run(p,body=null,user='owner'){return worker.fetch(await signedRequest(p,body,user),env)}
  assert.equal((await run('studio/')).status,200);
  assert.equal((await run('studio/',null,'b')).status,403);
  const a={kind:'save',post:{...sample,draft:false},revision:'new'};
  assert.equal((await run('api/library',a)).status,200);
  assert.equal((await run('api/library',a)).status,409);
  assert.equal((await (await run('api/library')).json()).entries[0].slug,'a-note');
- assert.match(await (await run('posts/a-note/',null,'')).text(),/A field note/);
+ assert.equal((await run('posts/a-note/',null,'')).status,403);
+ assert.match(await (await run('posts/a-note/')).text(),/A field note/);
 });
 test('Local Git review excludes drafts and refuses stale approvals',async t=>{
  const {db,dir}=temporary(t);const {publisher}=await import('./publish.mjs');
@@ -146,7 +149,7 @@ test('Private GitHub App registration, scoped tokens, automatic saves, outage an
  const {privateKey,publicKey}=generateKeyPairSync('rsa',{modulusLength:2048});
  const pem=privateKey.export({format:'pem',type:'pkcs1'}).toString();
  const {default:worker}=await import('data:text/javascript;base64,'+Buffer.from(bundle(true)).toString('base64'));
- const git=gitMock(),objects=new Map(),env={STUDIO_WRAP_KEY:randomBytes(32).toString('base64'),BUCKET:{
+ const git=gitMock(),objects=new Map(),env={...accessConfig(),STUDIO_WRAP_KEY:randomBytes(32).toString('base64'),BUCKET:{
   async get(k){return objects.get(k)},async delete(k){objects.delete(k)},
   async put(k,v,o){
    if(o?.onlyIf?.etagMatches&&o.onlyIf.etagMatches!==objects.get(k)?.etag)return null;
@@ -155,15 +158,15 @@ test('Private GitHub App registration, scoped tokens, automatic saves, outage an
    objects.set(k,obj);return obj
   }
  }};
- const run=async(p,a,user='owner')=>{const r=request(p,a);r.headers.set('oai-authenticated-user-id',user);return worker.fetch(r,env)};
+ const run=async(p,a,user='owner')=>worker.fetch(await signedRequest(p,a,user),env);
  const action=async body=>await (await run('api/github',body)).json();
  await run('studio/');
  assert.equal((await run('api/github',{kind:'register'},'other')).status,403);
  assert.equal((await run('api/github',{kind:'exchange',state:'invalid',code:'invalid'})).status,409);
  const {state,manifest}=await action({kind:'register'});assert.equal(manifest.public,false);
  assert.deepEqual(manifest.default_permissions,{contents:'write'});
- let offline=false,authCount=0,access='read';
- t.mock.method(globalThis,'fetch',async(url,options)=>{
+ let offline=false,authCount=0,access='read',selection='all';
+ accessFetch(t,async(url,options)=>{
   if(offline)return new Response('',{status:503});
   const path=new URL(url).pathname+new URL(url).search;
   const body=options.body?JSON.parse(options.body):undefined;
@@ -172,7 +175,7 @@ test('Private GitHub App registration, scoped tokens, automatic saves, outage an
   if(auth!=='installation'){
    const [header,payload,sig]=auth.split('.');
    assert.ok(verify('RSA-SHA256',Buffer.from(header+'.'+payload),publicKey,Buffer.from(sig,'base64url')));
-   if(path==='/repos/hyvvs/blog/installation')return Response.json({account:{login:'hyvvs'},id:10,app_id:101});
+   if(path==='/repos/hyvvs/blog/installation')return Response.json({account:{login:'hyvvs'},repository_selection:selection,id:10,app_id:101});
    assert.equal(path,'/app/installations/10/access_tokens');
    assert.deepEqual(body,{repositories:['blog'],permissions:{contents:'write'}});authCount++;
    return Response.json({token:'installation',permissions:{contents:access}})
@@ -182,6 +185,8 @@ test('Private GitHub App registration, scoped tokens, automatic saves, outage an
  });
  const setup=await action({kind:'exchange',code:'testcode',state});assert.equal(setup.slug,'studio');
  assert.doesNotMatch(objects.get('studio-github/app').text(),/PRIVATE KEY/);
+ assert.match((await action({kind:'enable'})).error,/Only select repositories/);
+ assert.equal(authCount,0);selection='selected';
  assert.match((await action({kind:'enable'})).error,/read and write/);
  assert.equal(git.updates.length,0);access='write';
  const enabled=await action({kind:'enable'});assert.equal(enabled.enabled,true,enabled.error);assert.equal(git.updates.length,0);
@@ -204,7 +209,7 @@ test('Private GitHub App registration, scoped tokens, automatic saves, outage an
  // Exercise both upload types through the Worker and build what Git actually received.
  const upload=async bytes=>{
   const r=new Request('https://journal.test/api/upload',{method:'POST',body:bytes,headers:{
-   'Content-Type':'image/png',Origin:'https://journal.test','X-After-Hours':'studio','oai-authenticated-user-id':'owner'
+   'Content-Type':'image/png',Origin:'https://journal.test','X-After-Hours':'studio','Cf-Access-Jwt-Assertion':await signAccess()
   }});
   const result=await worker.fetch(r,env);
   assert.equal(result.status,200);
@@ -226,9 +231,10 @@ test('Private GitHub App registration, scoped tokens, automatic saves, outage an
   fs.mkdirSync(path.dirname(file),{recursive:true});fs.writeFileSync(file,git.blobs.get(sha))
  }
  const {execFileSync}=await import('node:child_process');
- const build=()=>execFileSync(process.execPath,['scripts/static.mjs'],{cwd:dir,env:{...process.env,BLOG_URL:'https://hyvvs.github.io/blog/'},stdio:'pipe'});
+ const build=()=>execFileSync(process.execPath,['scripts/static.mjs'],{cwd:dir,env:{...process.env,GITHUB_SHA:'a'.repeat(40),BLOG_URL:'https://hyvvs.github.io/blog/'},stdio:'pipe'});
  build();
  const site=path.join(dir,'_site');
+ assert.equal(JSON.parse(fs.readFileSync(path.join(site,'deployment.json'),'utf8')).commit,'a'.repeat(40));
  assert.deepEqual(fs.readFileSync(path.join(site,lead)),cover);
  assert.deepEqual(fs.readFileSync(path.join(site,figure)),inline);
  const html=fs.readFileSync(path.join(site,'posts/a-note/index.html'),'utf8');
@@ -276,15 +282,20 @@ test('New mock articles can be opened privately even after publishing a real ent
  assert.doesNotMatch(await (await lib.handle(request(''),db,true)).text(),/last-visible-edge/)
 })
 
-test('Hosted preview renders B2.2 without Studio privileges and keeps private data isolated',async()=>{
+test('Private preview renders B2.2 and isolates read-only rendering from admin routes',async t=>{
+ accessFetch(t);
  const {default:worker}=await import('data:text/javascript;base64,'+Buffer.from(bundle(true)).toString('base64'));
  const files={author:'Test',bio:'',revision:'1',posts:{[sample.slug]:lib.writePost(sample)}};
- const env={BUCKET:{async get(key){
-  if(key==='journal/owner')return {text:async()=>'owner'};
+ const env={...accessConfig(),BUCKET:{async get(key){
+  if(key.startsWith('samples/'))return {body:new Uint8Array([1,2])};
   if(key==='journal/files.json')return {json:async()=>files};
   return null;
  }}};
- const get=(path,user)=>{const req=request(path);if(user)req.headers.set('oai-authenticated-user-id',user);return worker.fetch(req,env)};
+ const get=async(path,user)=>{
+  if(user==='owner')return worker.fetch(await signedRequest(path),env);
+  assert.equal((await worker.fetch(await signedRequest(path,null,user||''),env)).status,403);
+  return lib.handle(request(path),{read:async()=>files},false,false,null,lib.examples)
+ };
  const payload=async(path,user)=>{
   const response=await get(path,user);assert.equal(response.status,200);
   const html=await response.text();
@@ -307,6 +318,9 @@ test('Hosted preview renders B2.2 without Studio privileges and keeps private da
   assert.doesNotMatch(await (await get('feed.xml',user)).text(),/<item>/);
  }
  files.posts[sample.slug]=lib.writePost({...sample,draft:false,image:''});
+ const hostedDemo=await payload('?examples=1','owner');
+ assert.equal(hostedDemo.posts.length,11);
+ assert.equal((await get('samples/one-turn.jpg','owner')).status,200);
  const published=await payload('');
  assert.equal(published.example,false);assert.deepEqual(published.posts.map(p=>p.slug),[sample.slug]);
  assert.equal((await payload('?examples=1')).example,true);

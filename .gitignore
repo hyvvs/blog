@@ -9,3 +9,11 @@ content/**/*.draft.md
 .env.*
 *.backup.json
 .DS_Store
+.wrangler/
+.dev.vars*
+reference-images/
+.private-test-*/
+*.pem
+*.private-key
+*.zip
+*.local.json

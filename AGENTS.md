@@ -21,9 +21,16 @@ The approved B2.2 design is implemented in theme/. Use the running site as the r
 
 ## Three environments
 
-1. **Hosted Writing Studio** is an owner-only Worker with private R2 storage. Its project deployment, secrets and persistent data are separate from this GitHub checkout. An edit on main does not deploy the hosted editor. Never replace the hosted project or change its audience to resolve an access issue.
+1. **Hosted Writing Studio** is a Cloudflare Worker deployed from wrangler.json. Its whole host, including samples, uploads and all APIs, sits behind Cloudflare Access. Require the exact approved email and Cloudflare identity provider, with a 24-hour session. Keep preview URLs disabled. worker/access.js must verify the signed assertion, audience, issuer, origin and owner before any request reaches storage. Fail closed. Keep same-origin and custom-header checks for writes. Never trust an identity header alone or claim ownership on first access.
 2. **Local Studio** writes Markdown to the clone and uses local Git with a review step. It cannot verify the hosted GitHub App connection.
 3. **Public GitHub Pages** serves only _site/ from the main-branch workflow in .github/workflows/pages.yml. The expected URL is https://hyvvs.github.io/blog/. Keep the /blog/ path prefix, RSS, stable slugs and sitemap working. The first empty build skips deployment until a real post or the documented deployment flag is present. The Studio marker allows removal of the final article.
+
+## Private operations
+
+- See README.md for Worker secrets, recovery and custom domains. Keep all values out of the public tree. The private R2 bucket holds the journal, uploads, sample images and App state. Preserve the active wrapping key. Never expose R2, bypass Access or reuse authentication material across hosts or owners.
+- Public Actions builds and private Worker deployments are independent. Build, validate and deploy the Worker with Wrangler using --keep-vars after private code changes. Check signed-in and signed-out behavior separately.
+- Keep all 11 examples and eight private reference photographs. The ignored reference-images directory mirrors the R2 samples prefix for local visual checks. Use /?examples=1 to test the complete composition after real posts exist. Never include these assets in the Pages artifact. Record matched desktop and phone screenshots before and after visual changes.
+- Back up before migrating private state. Confirm author profile, drafts, attached and unattached uploads, and recovery separately. Never decommission a previous service, its credentials or data without explicit approval.
 
 ## Publishing contract
 

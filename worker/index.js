@@ -45,6 +45,12 @@ function storeFor(bucket){
    return update.revision;
   },
   put:(name,buf)=>bucket.put('journal/'+name,buf),
+  async media(cursor){
+   const page=await bucket.list({prefix:'journal/images/',limit:50,cursor});
+   const items=page.objects.map(o=>({path:o.key.slice(8),size:o.size})).filter(o=>imagePath.test(o.path));
+   return {items,next:page.truncated?page.cursor:''}
+  },
+  sample:async name=>(await bucket.get(name))?.body,
   get:async name=>(await bucket.get('journal/'+name))?.body
  };
 }
@@ -54,15 +60,32 @@ function isPublicImage(data,path){
 async function handle(request,storage,authorized,local=false,github=null,exampleCatalog=authorized?examples:null){
  const u=new URL(request.url),path=u.pathname.slice(1);
  if(path.startsWith('assets/')||path.startsWith('samples/')){
-  if(!Object.hasOwn(resources,path)||(!exampleCatalog&&path.startsWith('samples/')))return result('Not found','text/plain',404);
+  if(path.startsWith('samples/')){
+   if(!exampleCatalog?.some(p=>p.image==='/'+path))return result('Not found','text/plain',404);
+   if(storage.sample){
+    const file=await storage.sample(path);
+    return file?result(file,fileType(path)):result('Not found','text/plain',404)
+   }
+  }
+  if(!Object.hasOwn(resources,path))return result('Not found','text/plain',404);
   const a=resources[path];return result(a.bin?bytes(a.text):a.text,fileType(path),200,'private, max-age=600');
  }
  if(path.startsWith('studio')||path.startsWith('api/')){
   if(!authorized)return result('Owner sign-in required.','text/plain',403);
   if(path==='studio')return Response.redirect(u.origin+'/studio/',302);
   if(path==='studio/')return result(studio,'text/html; charset=utf-8');
+  if(path==='api/media'&&storage.media&&request.method==='GET'){
+   const page=await storage.media(u.searchParams.get('cursor')||undefined);
+   return dataResponse(page)
+  }
+  if(path==='api/deployment'&&github&&request.method==='GET'){
+   const {commit}=await github.status();
+   return dataResponse(await deploymentStatus(commit,storage.site))
+  }
   if(path==='api/library'&&request.method==='GET'){
-   const files=await storage.read();return dataResponse({...fromFiles(files),examples:examples,local,github:github?await github.status():null});
+   const files=await storage.read();const library=fromFiles(files);
+   for(const post of library.entries)post.media=Array.from(postImages(post));
+   return dataResponse({...library,examples,local,site:storage.site,github:github?await github.status():null});
   }
   if(request.method!=='POST'||request.headers.get('Origin')!==u.origin||request.headers.get('X-After-Hours')!=='studio')return result('Not allowed','text/plain',403);
   if(path==='api/github'&&github)return dataResponse(await github.action(await request.json(),u.origin));
@@ -111,25 +134,24 @@ async function handle(request,storage,authorized,local=false,github=null,example
 }
 const service={
  async fetch(req,env){
+  const owner=await studioOwner(req,env);
+  if(!owner)return result('Owner sign-in required.','text/plain',403);
+  const api=new URL(req.url).pathname.startsWith('/api/');
   try{
-   const user=req.headers.get('oai-authenticated-user-id');
-   // Provision the owner on the first private Studio visit. The Site is owner-only.
-   let owner=(await env.BUCKET.get('journal/owner'))?.text();
-   owner=await owner;
-   if(!owner&&user&&new URL(req.url).pathname==='/studio/'){
-    await env.BUCKET.put('journal/owner',user,{onlyIf:{etagDoesNotMatch:'*'}});
-    owner=await (await env.BUCKET.get('journal/owner'))?.text();
-   }
-   const editing=Boolean(user&&owner===user);
-   const landing=Boolean(user&&!owner&&req.method==='GET'&&!/^\/(studio|api)/.test(new URL(req.url).pathname));
    const storage=storeFor(env.BUCKET);
-   // The private Site supplies the built-in catalog to readers independently of
-   // Studio access. Only the editor may open private files or publishing APIs.
-   return await handle(req,storage,editing||landing,false,editing?githubPublisher(env,user,storage):null,examples)
+   const site=new URL(env.BLOG_URL||'https://hyvvs.github.io/blog/');
+   if(site.protocol!=='https:'||site.username||site.password)throw Error('Check BLOG_URL.');
+   storage.site=site.href.replace(/\/?$/,'/');
+   const response=await handle(req,storage,true,false,githubPublisher(env,owner,storage));
+   const headers=new Headers(response.headers);
+   headers.set('Cache-Control','private, no-store');
+   headers.set('Referrer-Policy','no-referrer');
+   headers.set('X-Frame-Options','SAMEORIGIN');
+   headers.set('Content-Security-Policy',"frame-ancestors 'self'; base-uri 'self'; object-src 'none'; form-action 'self' https://github.com");
+   headers.set('X-Robots-Tag','noindex, nofollow');
+   return new Response(response.body,{status:response.status,headers});
   }catch(err){
-   const api=new URL(req.url).pathname.startsWith('/api/');
-   if(!api)console.error(err.message);
-   return result(api?err.message:'Could not load this page.','text/plain',api?409:500);
+   return result(api?err.message.slice(0,240):'Could not load this page.','text/plain',api?409:500);
   }
  }
 };

@@ -22,6 +22,7 @@ for(const name of e.publicImages(library)){
 const paths=new Set(['',...d.posts.flatMap(p=>['posts/'+p.slug+'/','collections/'+p.label.toLowerCase()+'/'])]);
 for(const route of paths)emit(route+'index.html',e.page(d,route,url.href));
 emit('feed.xml',e.rss(d,url.href));
+if(/^[a-f0-9]{40}$/.test(process.env.GITHUB_SHA||''))emit('deployment.json',JSON.stringify({commit:process.env.GITHUB_SHA}));
 emit('.nojekyll','');
 emit('sitemap.xml','<?xml version="1.0"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">'+[...paths].map(k=>'<url><loc>'+url.href+k+'</loc></url>').join('')+'</urlset>');
 console.log('Built',d.posts.length,'published posts at',output);

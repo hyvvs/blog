@@ -89,6 +89,23 @@ async function publishTree(files,storage,previous,call,verify){
  await call('/git/refs/heads/main',{sha:created.sha,force:false},'PATCH');
  return {owned,commit:created.sha,changed:true}
 }
+// Match an observed live build to the last GitHub commit. The App needs no Actions permissions.
+async function deploymentStatus(commit,url){
+ if(!/^[a-f0-9]{40}$/.test(commit))return {state:'No commit recorded'};
+ try{
+  const res=await fetch(url+'deployment.json?commit='+commit,{redirect:'error',signal:AbortSignal.timeout(6000),headers:{'Cache-Control':'no-cache'}});
+  if(res.ok&&(await res.json()).commit===commit)return {state:'Live on Pages'};
+ }catch{}
+ try{
+  const {workflow_runs:runs}=await ghRequest(repository+'/actions/workflows/pages.yml/runs?head_sha='+commit+'&branch=main&per_page=5');
+  const run=runs.find(r=>r.head_sha===commit&&r.event!=='pull_request');
+  if(run){
+   const state=run.status!=='completed'?'Build in progress':run.conclusion==='success'?'Build passed. Live version unconfirmed.':'Build did not complete successfully';
+   return {state,run:run.id}
+  }
+ }catch{}
+ return {state:'Deployment unconfirmed'};
+}
 function githubPublisher(env,owner,storage){
  const bucket=env.BUCKET;
  const read=async k=>await (await bucket.get(ghFolder+k))?.json();
@@ -99,7 +116,9 @@ function githubPublisher(env,owner,storage){
   const jwt=await appJWT(app,new TextDecoder().decode(pem));
   const install=await ghRequest(repository+'/installation',jwt);
   if(install.account?.login?.toLowerCase()!=='hyvvs'||install.app_id!==app.id)throw Error('Install this app on hyvvs/blog.');
+  if(install.repository_selection!=='selected')throw Error('Choose Only select repositories and allow hyvvs/blog in the GitHub App settings.');
   const session=await ghRequest('/app/installations/'+install.id+'/access_tokens',jwt,{repositories:['blog'],permissions:{contents:'write'}});
+  if(session.repositories&&(session.repositories.length!==1||session.repositories[0].full_name?.toLowerCase()!=='hyvvs/blog'))throw Error('Check the GitHub App repository selection.');
   if(!session.token||session.permissions?.contents!=='write')throw Error('Allow read and write access to contents for hyvvs/blog in the GitHub App settings.');
   return (path,body,method)=>ghRequest(repository+path,session.token,body,method)
  }
@@ -142,7 +161,7 @@ function githubPublisher(env,owner,storage){
    await wrapKey(env.STUDIO_WRAP_KEY);
    const state=crypto.randomUUID();
    await put('pending',{state,owner,expires:Date.now()+3600000});
-   return {state,manifest:{name:'After Hours '+state.slice(0,8),url:origin+'/',public:false,hook_attributes:{active:false,url:origin+'/github/inactive'},default_permissions:{contents:'write'},redirect_url:origin+'/studio/',setup_url:origin+'/studio/?github=install',description:'Publish the After Hours journal to hyvvs/blog.'}}
+   return {state,manifest:{name:'After Hours '+state.slice(0,8),url:origin+'/',public:false,hook_attributes:{active:false,url:origin+'/github/inactive'},default_permissions:{contents:'write'},redirect_url:origin+'/studio/',callback_urls:[origin+'/studio/'],request_oauth_on_install:false,setup_url:origin+'/studio/?github=install',description:'Publish the After Hours journal to hyvvs/blog.'}}
   }
   if(input.kind==='exchange'&&!app){
    const pending=await read('pending');
@@ -151,7 +170,8 @@ function githubPublisher(env,owner,storage){
    if(x.owner?.login?.toLowerCase()!=='hyvvs'||!x.pem||!x.client_id||!x.id||!/.+/.test(x.slug||''))throw Error('Create the GitHub App under the hyvvs account.');
    const iv=crypto.getRandomValues(new Uint8Array(12));
    const cipher=await crypto.subtle.encrypt({name:'AES-GCM',iv,additionalData:utf8(owner)},await wrapKey(env.STUDIO_WRAP_KEY),utf8(x.pem));
-   await put('app',{id:x.id,client:x.client_id,slug:x.slug,cipher:to64(new Uint8Array(cipher)),iv:to64(iv),enabled:false},{onlyIf:{etagDoesNotMatch:'*'}});
+   const stored=await put('app',{id:x.id,client:x.client_id,slug:x.slug,cipher:to64(new Uint8Array(cipher)),iv:to64(iv),enabled:false},{onlyIf:{etagDoesNotMatch:'*'}});
+   if(!stored)throw Error('A GitHub app is already connected. Refresh Studio.');
    await bucket.delete(ghFolder+'pending');
    return status()
   }

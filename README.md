@@ -2,7 +2,68 @@
 
 A personal technical journal and portfolio for **hyvvs**. Projects, Writing, Studies and Lab share a single editorial template. The interface preserves the B2.2 black index, its Space Grotesk and IBM Plex Mono typography, the transition from a monochrome preview to a full-colour figure, and the interactive standing wave.
 
-## Start writing
+## Daily use
+
+Open your private Studio bookmark at `/studio/` on the protected Cloudflare Worker. Sign in with the approved Cloudflare account. The application allows one verified email through the Cloudflare identity provider for 24 hours. On a phone, **Posts +** opens the sidebar.
+
+1. Choose **Author profile** and enter the public byline, bio and up to six HTTPS links. After publishing, profile edits also sync.
+2. Choose **+ New**, a collection and a date. Write Markdown. Add a lead image or use **+ Image** for inline figures. Set the permanent link, image description, margin note and project links before the first save.
+3. **Save draft** keeps the entry in private storage. Save before closing the tab. **Preview** and **Phone width** show the article in the reader.
+4. Choose **Published** and **Publish**. Studio saves to R2, sends published Markdown and referenced uploads to GitHub and starts the Pages workflow. Check **GitHub status**. A commit means GitHub accepted the files. **Live on Pages** means the deployed revision matches. Reopen the status to refresh or use **Check Pages builds** to inspect the workflow.
+5. **Update live** keeps the saved slug. To withdraw a post choose **Draft → Unpublish**. **Delete post** removes the saved entry. Both remove formerly live writing from the next successful build. Previously public files remain in Git history, caches and any copies already made.
+
+A future date keeps an entry off GitHub until **Sync now** or another publication on or after that UTC date. The daily build only sees files already on GitHub. **Browse examples** opens the separate eleven-entry B2.2 journal at `/?examples=1`, including after real entries exist. The public homepage intentionally stays minimal until there is real writing.
+
+## Connect GitHub once
+
+1. Under **Connect GitHub → Continue to GitHub**, create the private App as **hyvvs**. The manifest uses the protected origin for the homepage, `/studio/` for return and callback, and `/studio/?github=install` for setup. Webhooks are disabled. The only requested repository permission is Contents read and write, in addition to GitHub's automatic metadata access.
+2. Follow **Install the app**. Choose **Only select repositories → hyvvs/blog**. Leave [Pages](https://github.com/hyvvs/blog/settings/pages) set to GitHub Actions.
+3. Return to Studio. Review the list of public entries and select **Enable automatic publishing**. A blank journal authenticates and compares the repository without committing any article. The account and repository selection are checked. Server-side installation tokens are short-lived and scoped to this repository.
+
+If GitHub is unavailable, the private save survives. Use **Retry sync**. If the build fails, fix the problem shown in [Actions](https://github.com/hyvvs/blog/actions/workflows/pages.yml) and update the post or rerun the workflow. A failed build never advances Pages. If an owned file changed elsewhere, reconcile the Git and Studio versions before retrying. Studio refuses conflicting writes, keeps unrelated files and never force-pushes. Git-only articles are independent of the Studio library.
+
+**Pause** stops automatic pushes. **Disconnect** deletes the stored encrypted App key. Revoke the installation and key in GitHub as well when retiring access. Published content remains online.
+
+## Backup, restore and recovery
+
+- Save pending edits. **Markdown & backups → Uploaded images** lets you review, download and reuse uploads. **Private backup** contains saved posts, drafts, the profile, linked uploads and unused hosted uploads. Keep the ZIP encrypted outside this public repository. Remote HTTPS images are links. **Published ZIP** contains only the profile, due published posts and the local images they display.
+- **Import Markdown, ZIP or editor JSON** accepts a single Markdown file, a Studio ZIP or an earlier editor backup. ZIP imports skip existing slugs. Review the count and choose whether to include the profile and unused uploads. Profile changes can sync immediately. Entries arrive as drafts. Check the images and links before republishing. Import into a paused or clean Studio during disaster recovery. Compare existing GitHub content before resuming.
+- Uploads are limited to 15 MB each. ZIP imports allow 250 MB compressed, 300 MB expanded and 16 MB per file. Keep a second private copy of larger libraries. A ZIP excludes credentials, hosting configuration, Git sync state and the separate sample set. Preserve those assets separately. Keep the old source and storage until a validated restore and explicit retirement approval.
+- For a full recovery preserve a private snapshot of the R2 bucket, including the Git sync ownership ledger, and the same Worker configuration. If access to the wrapping secret is lost, revoke the old App in GitHub, disconnect and register a new one. Do not copy identity or App records between accounts. Never share keys in chat, frontend code or Git.
+- Sign out via **How it works → Sign out of Studio**. [Access logout](https://developers.cloudflare.com/cloudflare-one/access-controls/access-settings/session-management/) revokes the Access session across applications. On shared machines also sign out of Cloudflare and GitHub. Enable [Cloudflare two-factor authentication](https://developers.cloudflare.com/fundamentals/user-profiles/2fa/) with a hardware key or passkey where supported. Register a second method and store both providers' recovery codes offline. Use provider account recovery if locked out. Do not open the Worker to the public to regain access.
+
+## Infrastructure and deployment
+
+The [public website](https://hyvvs.github.io/blog/) is a static GitHub Pages project. Only `_site/` is deployed by `.github/workflows/pages.yml` after tests and a successful build on main. The public site exposes `posts/<slug>/`, collection routes, the archive, [RSS](https://hyvvs.github.io/blog/feed.xml), the [sitemap](https://hyvvs.github.io/blog/sitemap.xml) and a build SHA in `deployment.json`. A first empty deployment requires the one-time repository variable `PUBLISH_EMPTY_SITE=true`. Remove it after the run. Studio writes `content/.studio-published` on first publication so the last article can be withdrawn.
+
+The private editor, API, preview and examples share one Cloudflare Worker. The protected address is kept in the owner's bookmarks and Cloudflare dashboard. No publishing or editing step requires a local machine or an AI service.
+
+- Keep R2 bucket `after-hours-studio-private` private, with no public domain or r2.dev access. The `BUCKET` binding stores `journal/files.json`, `journal/images/`, `samples/` and `studio-github/`. Only the Worker can serve these objects to an authenticated owner. The App signing key is wrapped with AES-GCM using the owner identity as additional authenticated data.
+- Protect the entire hostname with a Cloudflare Access self-hosted application. Use one Allow policy for the exact owner email and require the Cloudflare login method. Keep preview URLs disabled. Worker secrets are `STUDIO_ORIGIN` (HTTPS origin with no trailing slash), `OWNER_EMAIL`, `ACCESS_TEAM` (team hostname), `ACCESS_AUD` (application audience) and `STUDIO_WRAP_KEY` (32 random bytes, base64). Configure them through the Worker settings. Preserve the existing wrapping key on upgrades. The Worker checks the signed [Access assertion](https://developers.cloudflare.com/cloudflare-one/access-controls/applications/http-apps/authorization-cookie/validating-json/), hostname, audience, issuer, expiration and owner before serving anything.
+- For a new installation, restore the eight original JPEGs from your private copy to `samples/<slug>.jpg` in R2. The public source already includes the example text in `examples/posts.json`. The static output excludes both the catalog and the reference images.
+- Use Node.js 22 or later. Run the following in a clean checkout when changing editor code. The last command requires the official Wrangler CLI authenticated to the owner's account. Deploying a public article never requires this step.
+
+```sh
+npm test
+npm run build
+npm run worker
+node scripts/validate-artifact.mjs
+wrangler deploy --keep-vars
+```
+
+Check a signed-out request to the Studio, an API and an image, then check the signed-in editor and demo. Public pushes do not automatically redeploy the private Worker. Developer tests simulate Access, GitHub and storage. Verify live integrations separately.
+
+## Future custom domain
+
+After registering a domain you own, verify it in GitHub. Configure [Pages custom domain and DNS](https://docs.github.com/en/pages/configuring-a-custom-domain-for-your-github-pages-site/managing-a-custom-domain-for-your-github-pages-site), enable HTTPS, set the Actions variable and the Worker variable `BLOG_URL` to the new public HTTPS URL with its trailing slash, and rebuild. Verify the homepage, article paths, RSS, sitemap and deployment status.
+
+For the private subdomain, set up Access on its entire hostname first. Configure a [Worker custom domain](https://developers.cloudflare.com/workers/configuration/routing/custom-domains/) and update `wrangler.json` with that route, `workers_dev: false` and `preview_urls: false`. Update `STUDIO_ORIGIN` and the audience if it changed. Change the GitHub App homepage, callback and setup URLs to the new host. Retain the same owner, bucket and wrapping key. Verify signed-out rejection, sign-in, sync and logout before retiring the old hostname.
+
+## Limits
+
+A small personal site can fit the [Workers free allowance](https://developers.cloudflare.com/workers/platform/limits/) of 100,000 requests per day and 10 ms CPU per request. Large uploads or syncs may hit CPU or subrequest limits. [R2 Standard](https://developers.cloudflare.com/r2/pricing/) includes 10 GB-month, one million Class A and ten million Class B operations per month across the account. Overage is billable. [Access Free](https://www.cloudflare.com/plans/zero-trust-services/) covers a single owner. [Pages limits](https://docs.github.com/en/pages/getting-started-with-github-pages/github-pages-limits) include 1 GB per site and a soft 100 GB monthly bandwidth allowance. A custom domain has separate registration and renewal costs.
+
+## Local development and manual publishing
 
 Use Node.js 22 or newer. There are no package installation steps.
 
@@ -16,7 +77,7 @@ Open [the journal](http://127.0.0.1:5173/) or [Studio](http://127.0.0.1:5173/stu
 
 1. Choose **Author profile** and set a name or alias, bio and up to six optional HTTPS links.
 2. Choose **New**, pick a collection and write Markdown. Adding an image, summary, margin note or project links is optional. Use **Preview** to check desktop and phone layouts.
-3. Choose **Save post**. A draft stays under `.private/drafts/`. Choose **Published** and save to write a Markdown file under `content/posts/`. Uploaded files used by that post are copied into `content/images/`. You can edit the same files in your code editor. Reload Studio after external changes. It rejects stale saves.
+3. Choose **Save draft**. A draft stays under `.private/drafts/`. Choose **Published** and save to write a Markdown file under `content/posts/`. Uploaded files used by that post are copied into `content/images/`. You can edit the same files in your code editor. Reload Studio after external changes. It rejects stale saves.
 4. In the local Studio choose **Publish to GitHub**, review the file list and select **Push to main**. This uses the Git credentials already configured on your computer. You can also use the terminal commands below. Review the content changes before pushing. This repository is public. Do not commit any private material, including scheduled or unpublished files. Changing back to Draft removes a post from the next build but cannot erase Git history. Remove unused public media explicitly.
 
 ```sh
@@ -44,44 +105,12 @@ The instrument stayed in one place while I moved the target.
 
 The supported front matter is one field per line. Use JSON double quotes for multiline values or punctuation. Optional keys are `summary`, `note`, `image`, `alt`, `credit`, `source`, `repo` and `demo`. Set `interactive: wave` to include the standing-wave model. A slug defaults to the filename and stays fixed when the title changes. Use `images/example.jpg` for a media path under content, including inline Markdown images. Inline uploads can use regular Markdown, optional titles or reference definitions. The publisher includes only displayed images, so a Markdown example in a code block does not publish an upload. An absent local image blocks the build and leaves the previous deployment in place. Remote images require HTTPS. Markdown supports code fences, lists, links, tables and quotes. For math use double dollar signs for display equations. Pages with equations load KaTeX from jsDelivr. The site escapes raw HTML.
 
-## Publishing
-
-In [GitHub Pages settings](https://github.com/hyvvs/blog/settings/pages) choose **GitHub Actions** as the build source. The workflow tests and builds each main push, then deploys the site to GitHub Pages when a real post is available. The first empty build intentionally excludes all private examples. If you remove the final post and want to deploy the empty index, set the Actions variable `PUBLISH_EMPTY_SITE` to `true`. A daily build checks dates in UTC. For a different base URL, set the Actions variable `BLOG_URL` including the trailing slash. The default is `https://hyvvs.github.io/blog/`.
-
-```sh
-npm test
-npm run build
-```
-
-The public output is `_site/`. It contains no editor, backup or draft files. Post URLs are under `posts/<slug>/`. The build provides an RSS feed at `feed.xml` and a sitemap. The site is designed for a personal collection. It paginates the archive and keeps media separate but embeds the published post text to support immediate navigation.
-
-## Automatic publishing from hosted Studio
-
-Open the private Writing Studio and choose **Connect GitHub**. On a phone, open **Posts** first. Setup is required once for this site.
-
-1. Choose **Continue to GitHub** while signed into **hyvvs** and create the private GitHub App. The app asks for repository contents access to commit Markdown and images.
-2. Follow **Install the app**. Choose **Only select repositories** and select **hyvvs/blog**.
-3. In [Pages settings](https://github.com/hyvvs/blog/settings/pages) choose **GitHub Actions** as the source. Make sure Actions is enabled for the repository.
-4. Return to Studio. Review the existing published entries and choose **Enable automatic publishing**. Initial setup syncs any current published posts. A blank journal creates no commit.
-
-For each new post, select **Published** and choose **Publish**. Studio saves your work privately first. It sends current published entries, the public author profile and referenced images to main together. GitHub Actions tests the site and deploys to [the public journal](https://hyvvs.github.io/blog/). A commit can finish before the Pages build. Follow **GitHub status → Check Pages builds** to see deployment progress. No ZIP transfer is needed.
-
-- **Update live**, changing a live entry to Draft, deleting a live entry and a profile save also sync. Git history retains previously published files. The content/.studio-published marker lets Pages rebuild an empty journal when the last entry is removed.
-- Future-dated entries stay off GitHub until a sync on or after their UTC date. Use **GitHub status → Sync now** when due or publish another entry. The daily Pages workflow can only rebuild content already committed to GitHub.
-- **Browse examples** opens the mock journal even after your first post. Example text lives in the development sources and never goes into the public site or the automatic content commit.
-- If a push fails, your private save is retained. Use **Retry sync**. The first sync protects existing GitHub files. Later syncs stop if an owned file has changed in GitHub since the last successful push. To resolve a conflict, incorporate the remote changes in Studio and make the file contents identical on both sides, or restore the last synced file in Git before retrying. Other Markdown entries on GitHub are preserved and remain independent of Studio.
-- **Pause** suspends automatic pushes. **Disconnect** deletes the encrypted application key. Remove the installation in GitHub to revoke access there too. Neither option takes existing content offline.
-
-Hosted publishing requires owner-only access, the BUCKET binding and the **STUDIO_WRAP_KEY** server secret (32 random bytes, base64). The app key is encrypted with AES-GCM and bound to the owner. Never commit secrets, change the wrapping key while connected or paste a token into the editor. After connecting, short-lived installation tokens are requested only for the blog repository. A separate clone continues to use local Git and the manual review button.
-
-**Private backup** includes drafts, media and the profile. Keep the ZIP outside the public checkout. To restore into the hosted editor, choose **Import Markdown, ZIP or editor JSON**. Entries import as drafts and existing slugs are skipped. The earlier After Hours offline editor’s saved JSON backups are also accepted as private drafts. Restore the author profile separately from `content/profile.json`. To restore a local backup use the archived files directly. The previous mockup's sample text and reference images are for private evaluation and never included in the static build. Their source links appear beside the figures.
-
-The hosted Worker requires an owner-only access policy and a private R2 binding named BUCKET. The first authenticated Studio visit pins the owner's platform identity. Open Studio before considering any wider audience. Use the static build for public hosting.
-
 ## Structure
 
 - `theme/` contains the index, reading layout, interaction code, fonts and font licences.
 - `studio/` contains the browser editor.
 - `worker/engine.js` formats Markdown, pages and RSS. `worker/index.js` handles file persistence, previews and owner authorisation.
+- `worker/access.js` validates Cloudflare identity. `worker/github.js` connects the GitHub App, synchronizes content and checks live deployment status.
+- `wrangler.json` declares the independent Worker and private R2 binding.
 - `scripts/` contains the local file adapter, test suite and build tools.
 - `vendor/` includes Marked and fflate with licences.

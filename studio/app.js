@@ -22,7 +22,10 @@ $('close').onclick=()=>$('modal').close();
 let revision,local=false,saving=false,uploading=false;
 const headers={'X-After-Hours':'studio','Content-Type':'application/json'};
 async function api(url,body){
- const r=await fetch(url,body?{method:'POST',headers,body:JSON.stringify(body)}:{cache:'no-store'});
+ let r;
+ try{r=await fetch(url,{redirect:'error',cache:'no-store',...(body?{method:'POST',headers,body:JSON.stringify(body)}:{})})}
+ catch{throw Error('Check your connection or sign in to Studio in another tab. Keep this tab open and retry.')}
+ if(r.status===401||r.status===403)throw Error('Sign in to Studio in another tab and retry here.');
  if(!r.ok)throw Error((await r.text()).slice(0,200));
  return r;
 }
@@ -135,7 +138,10 @@ async function publish(){
  try{
   const p=prepared();saving=true;
   $('state').textContent='Saving…';$('editor').inert=true;
-  const sent=await mutate({kind:'save',post:p,original:p.original});dirty=false;await boot(p.slug);
+  const sent=await mutate({kind:'save',post:p,original:p.original});dirty=false;
+  try{await boot(p.slug)}catch{
+   $('state').textContent='Saved';toast('Saved in Studio. Reload to check GitHub status.');return
+  }
   if(sent?.error)return;
   if(sent?.enabled&&sent.changed){toast('Pushed to GitHub. Follow the Pages build in GitHub status.');return}
   toast(p.draft?'Saved as draft':p.date>today()?'Saved for '+p.date+' UTC. Sync on that date for GitHub.':local?'Markdown saved in content/posts.':sent?.enabled?'GitHub is up to date.':'Saved in Studio. Automatic publishing is off.');
@@ -170,11 +176,12 @@ async function backup(includeDrafts){
  const rows=data.entries.filter(p=>includeDrafts||(!p.draft&&p.date<=today()));
  for(const p of rows){
   files[(p.draft?'.private/drafts/':'content/posts/')+p.slug+'.md']=utf(markdown(p));
-  for(const name of (p.image+' '+p.body).match(/images\/[a-zA-Z0-9._-]+\.(?:png|jpe?g|gif|webp|avif)/gi)||[]){
+  for(const name of p.media||[]){
    const key=(p.draft?'.private/':'content/')+name;
    if(!files[key]){const r=await api('/'+name);files[key]=new Uint8Array(await r.arrayBuffer())}
   }
  }
+ if(includeDrafts&&!local)await archiveMedia(files);
  download((includeDrafts?'private-backup-':'published-')+today()+'.zip',fflate.zipSync(files,{level:1}),'application/zip')
 }
 function parse(raw){
@@ -185,7 +192,7 @@ function parse(raw){
    const v=l.slice(i+1).trim();m[l.slice(0,i)]=v.startsWith('"')?JSON.parse(v):v;
  }
  lines.shift();const g=labels.indexOf(m.collection);
- return {...entry(),name:m.title||'',g:g<0?1:g,date:m.date||today(),slug:slugify(m.slug||m.title||''),body:lines.join('\n').trim(),image:m.image||'',note:m.note||'',alt:m.alt||'',credit:m.credit||'',repo:m.repo||'',demo:m.demo||'',dek:m.summary||'',wave:m.interactive==='wave',draft:true}
+ return {...entry(),name:m.title||'',g:g<0?1:g,date:m.date||today(),slug:slugify(m.slug||m.title||''),body:lines.join('\n').trim(),image:m.image||'',note:m.note||'',alt:m.alt||'',credit:m.credit||'',source:m.source||'',repo:m.repo||'',demo:m.demo||'',dek:m.summary||'',wave:m.interactive==='wave',draft:true}
 }
 async function oldImage(value){
  if(!value)return '';
@@ -217,32 +224,82 @@ $('restore').onchange=async()=>{
    }],['Cancel',()=>{}]]);return
   }
   if(file.name.endsWith('.md')){const p=parse(await file.text());p.slug=autoSlug(p);load(p);save();return}
-  if(file.size>50000000)throw Error('Use a smaller archive or import individual Markdown files.');
-  const zip=fflate.unzipSync(new Uint8Array(await file.arrayBuffer()),{filter:x=>x.originalSize<16000000});
+  if(file.size>250000000)throw Error('Use a smaller archive or import individual Markdown files.');
+  let total=0;
+  const zip=fflate.unzipSync(new Uint8Array(await file.arrayBuffer()),{filter:x=>{
+   total+=x.originalSize;
+   if(total>300000000||x.originalSize>16000000)throw Error('The archive is too large to restore safely in this browser.');
+   return true
+  }});
   const entries=Object.keys(zip).filter(k=>/^(content\/posts|\.private\/drafts)\/[a-z0-9-]+\.md$/.test(k)).map(k=>parse(fflate.strFromU8(zip[k])));
-  if(!entries.length)throw Error('No After Hours Markdown posts found.');
+  const profile=zip['content/profile.json']?JSON.parse(fflate.strFromU8(zip['content/profile.json'])):null;
+  const loose=Object.keys(zip).filter(k=>/^\.private\/images\/[a-zA-Z0-9._-]+\.(png|jpe?g|gif|webp|avif)$/i.test(k)&&!entries.some(p=>p.image===k.slice(9)||p.body.includes(k.slice(9))));
+  if(!entries.length&&!profile&&!loose.length)throw Error('No After Hours posts or profile found.');
+  const mediaChoice=loose.length?'<label><input id="restoreMedia" type="checkbox" style="width:auto"> Restore '+loose.length+' unused image'+(loose.length===1?'':'s')+'</label>':'';
+  const restoreProfile=profile&&typeof profile.author==='string'&&profile.author.trim();
+  const profileChoice=restoreProfile?'<p><label><input id="restoreProfile" type="checkbox" style="width:auto"> Restore the author profile from this backup</label> A connected profile syncs publicly.</p>':'';
   const fresh=entries.filter(p=>!data.entries.some(q=>q.slug===p.slug));
-  modal('Import as drafts','<p>'+fresh.length+' new drafts. Existing links will be skipped. Your current profile stays unchanged.</p>',[['Import drafts',()=>{
+  modal('Import as drafts','<p>'+fresh.length+' new drafts. Existing links will be skipped. New entries stay private.</p>'+profileChoice+mediaChoice,[['Import drafts',()=>{
+   const withProfile=$('restoreProfile')?.checked;
+   const withMedia=$('restoreMedia')?.checked;
    (async()=>{
+    const uploaded=new Map();
     for(const p of fresh){
      for(const name of new Set((p.image+' '+p.body).match(/images\/[a-zA-Z0-9._-]+\.(?:png|jpe?g|gif|webp|avif)/gi)||[])){
       const buffer=zip['content/'+name]||zip['.private/'+name];if(!buffer)continue;
+      if(uploaded.has(name)){
+       const path=uploaded.get(name);if(p.image===name)p.image=path;p.body=p.body.replaceAll(name,path);continue
+      }
       const mime='image/'+name.split('.').pop().toLowerCase().replace(/^jpg$/,'jpeg');
       const resp=await fetch('/api/upload',{method:'POST',headers:{...headers,'Content-Type':mime},body:buffer});if(!resp.ok)throw Error('Image failed');
-      const {path}=await resp.json();if(p.image===name)p.image=path;p.body=p.body.replaceAll(name,path)
+      const {path}=await resp.json();uploaded.set(name,path);if(p.image===name)p.image=path;p.body=p.body.replaceAll(name,path)
      }
      await mutate({kind:'save',post:p})
     }
-    await boot();toast('Imported '+fresh.length+' drafts')
+    if(withMedia)for(const name of loose){
+     const mime='image/'+name.split('.').pop().toLowerCase().replace(/^jpg$/,'jpeg');
+     const r=await fetch('/api/upload',{method:'POST',headers:{...headers,'Content-Type':mime},body:zip[name]});
+     if(!r.ok)throw Error('Image failed to import.')
+    }
+    if(withProfile)await mutate({kind:'profile',author:profile.author,bio:profile.bio,links:profile.links||[]});
+    await boot();toast('Imported '+fresh.length+' drafts'+(withProfile?' and profile':''))
    })().catch(trouble)
   }],['Cancel',()=>{}]])
  }catch(e){trouble(e)}
 };
+async function browseMedia(cursor=''){
+ if(uploading||saving)return;
+ const page=await (await api('/api/media?cursor='+encodeURIComponent(cursor))).json();
+ const entries=page.items;
+ if(!entries.length){toast('No uploaded images yet.');return}
+ let at=0;
+ const show=()=>{
+  const item=entries[at],url='/'+item.path;
+  const uses=data.entries.filter(p=>p.media?.includes(item.path)).map(p=>p.name);
+  const next=()=>{if(at+1<entries.length){at++;show()}else if(page.next)browseMedia(page.next).catch(trouble);else browseMedia().catch(trouble);return false};
+  modal('Uploaded images','<img style="width:100%;height:34vh;object-fit:contain" alt="Image preview" src="'+esc(url)+'"><p><a download href="'+esc(url)+'">Download</a> · '+Math.ceil(item.size/1024)+' KB</p><p>'+esc(uses.length?'In '+uses.join(', '):'No saved post uses this file.')+'</p>',[
+   ['Use as cover',()=>{post.image=item.path;post.wave=false;post.alt=post.credit=post.source='';$('alt').value=$('credit').value='';thumb();write();change()}],
+   ['Insert figure',()=>{write();insert('\n\n![Describe the image]('+item.path+')\n\n')}],
+   ['Next image',next]
+  ])
+ };
+ show()
+}
+async function archiveMedia(files){
+ let cursor='';
+ do{
+  const page=await (await api('/api/media?cursor='+encodeURIComponent(cursor))).json();
+  for(const {path} of page.items){
+   if(!files['content/'+path]&&!files['.private/'+path])files['.private/'+path]=new Uint8Array(await (await api('/'+path)).arrayBuffer());
+  }
+  cursor=page.next
+ }while(cursor)
+}
 function manage(){
- modal('Markdown & backups','<p>Download published Markdown and images to your repository’s content folder. A private backup also contains unpublished entries. Keep it outside Git. Save your changes first.</p>',[['Published ZIP',()=>backup(false).catch(trouble)],['Private backup',()=>backup(true).catch(trouble)],['Import Markdown, ZIP or editor JSON',()=>{if(canLeave()){$('restore').value='';$('restore').click()}}]])
+ modal('Markdown & backups','<p>Download published Markdown and images to your repository’s content folder. A private backup includes drafts and the profile. Hosted backups also include unused uploads. Keep it outside Git. Save your changes first.</p>',[...(!local?[['Uploaded images',()=>browseMedia().catch(trouble)]]:[]),['Published ZIP',()=>backup(false).catch(trouble)],['Private backup',()=>backup(true).catch(trouble)],['Import Markdown, ZIP or editor JSON',()=>{if(canLeave()){$('restore').value='';$('restore').click()}}]])
 }
 $('backups').onclick=$('manage').onclick=manage;
-$('how').onclick=()=>modal('After Hours','<p>Set your author profile once. Choose New, write in Markdown and preview. Save as a draft or select Published and save to put the post on the index. Changing a published post to Draft takes it offline.</p><p>Use a leading image or leave the field empty. Add code, tables, links and inline figures as you write.</p><p>'+(local?'This editor writes to your local checkout. Commit and push content to update GitHub.':'Choose Connect GitHub once to publish directly to hyvvs/blog. Published posts are public on GitHub. Drafts and examples stay here.')+'</p>',[['Close',()=>{}]]);
+$('how').onclick=()=>modal('After Hours','<p>Set your author profile once. Choose New, write in Markdown and preview. Save as a draft or select Published and save to put the post on the index. Changing a published post to Draft takes it offline.</p><p>Use a leading image or leave the field empty. Add code, tables, links and inline figures as you write.</p><p>'+(local?'This editor writes to your local checkout. Commit and push content to update GitHub.':'Choose Connect GitHub once to publish directly to hyvvs/blog. Published posts are public on GitHub. Drafts and examples stay here. <a target="_top" href="/cdn-cgi/access/logout">Sign out of Studio</a>')+'</p>',[['Close',()=>{}]]);
 $('git').onclick=async()=>{
  if(dirty){toast('Save your current post before reviewing Git changes.');return}
  const requestGit=async action=>(await api('/api/git',action)).json();
@@ -275,6 +332,19 @@ function updateCloud(status){
  $('cloudState').textContent=g.error?'Review and retry':active?'Automatic · main · '+g.commit.slice(0,7):'hyvvs/blog · main';
  saveLabel()
 }
+async function showDeployment(){
+ const line=$('deployment');
+ if(!line)return;
+ try{
+  const {state,run}=await (await api('/api/deployment')).json();
+  line.textContent='Pages · '+state;
+  if(Number.isSafeInteger(run)){
+   const a=document.createElement('a');a.textContent='View run';a.target='_blank';a.rel='noopener';
+   a.href='https://github.com/hyvvs/blog/actions/runs/'+run;
+   line.append(' · ',a)
+  }
+ }catch{line.textContent='Pages · Status unavailable'}
+}
 function cloudDialog(){
  if(saving||uploading)return;
  const g=data.github;
@@ -285,7 +355,8 @@ function cloudDialog(){
  const remove=['Disconnect',()=>{modal('Disconnect GitHub?','<p>Automatic publishing will stop. This deletes the stored signing key. Existing posts will stay public. You can also remove the app in <a href="https://github.com/settings/apps" target="_blank" rel="noopener">GitHub settings</a>.</p>',[['Disconnect',()=>githubAction('disconnect')],['Cancel',()=>{}]]);return false}];
  if(g.enabled){
   const commit=g.commit?'<p>Last sync · <a target="_blank" rel="noopener" href="https://github.com/hyvvs/blog/commit/'+g.commit+'">'+g.commit.slice(0,7)+'</a> · '+new Date(g.at).toLocaleString()+'</p>':'';
-  modal('Automatic publishing',warning+commit+'<p>Published posts and your profile sync to <a href="https://github.com/hyvvs/blog" target="_blank" rel="noopener">hyvvs/blog</a>. Moving a post to Draft or deleting it removes it from the next build. Git history remains public.</p><p><a href="https://github.com/hyvvs/blog/actions/workflows/pages.yml" target="_blank" rel="noopener">Check Pages builds</a> · <a href="https://hyvvs.github.io/blog/" target="_blank" rel="noopener">Public website</a></p><p>In '+pages+' set Source to GitHub Actions.</p>',[[g.error?'Retry sync':'Sync now',()=>githubAction('retry')],['Pause',()=>githubAction('pause')],remove]);
+  modal('Automatic publishing',warning+commit+'<p id="deployment">Pages · Checking deployment…</p><p>Published posts and your profile sync to <a href="https://github.com/hyvvs/blog" target="_blank" rel="noopener">hyvvs/blog</a>. Moving a post to Draft or deleting it removes it from the next build. Git history remains public.</p><p><a href="https://github.com/hyvvs/blog/actions/workflows/pages.yml" target="_blank" rel="noopener">Check Pages builds</a> · <a href="'+esc(data.site||'https://hyvvs.github.io/blog/')+'" target="_blank" rel="noopener">Public website</a></p>',[[g.error?'Retry sync':'Sync now',()=>githubAction('retry')],['Pause',()=>githubAction('pause')],remove]);
+  showDeployment();
  }else if(g.slug){
   modal('Finish GitHub setup',warning+'<ol><li>'+install+' under hyvvs. Choose <b>Only select repositories</b> and select <b>hyvvs/blog</b>.</li><li>In '+pages+', set Source to <b>GitHub Actions</b>.</li><li>Enable automatic publishing below.</li></ol><p>'+ (live.length?'Your profile and these entries will become public on GitHub immediately.':'No published entries yet. Your first publication will include your profile.')+'</p><ul>'+live.map(p=>'<li>'+esc(p.name)+'</li>').join('')+'</ul><p>Drafts and examples are excluded. Future entries need a sync when due.</p>',[['Enable automatic publishing',()=>githubAction('enable')],remove])
  }else{
