@@ -30,7 +30,7 @@ export function disk(engine,dir=root){
    const key=action.post?.slug||action.slug;
    if(action.kind==='save'){
     const p=action.post;
-    if(!p.draft)for(const m of (p.image+' '+p.body).match(/images\/[a-zA-Z0-9._-]+\.(?:png|jpe?g|gif|webp|avif)/gi)||[]){
+    if(!p.draft)for(const m of engine.postImages(p)){
      if(permitted(m)&&fs.existsSync(media(m,false)))write(media(m,true),fs.readFileSync(media(m,false)))
     }
     write(pathOf(key,p.draft),next.posts[key]);

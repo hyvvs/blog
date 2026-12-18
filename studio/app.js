@@ -19,7 +19,7 @@ function modal(title,text,actions){
 }
 $('close').onclick=()=>$('modal').close();
 
-let revision,local=false,saving=false;
+let revision,local=false,saving=false,uploading=false;
 const headers={'X-After-Hours':'studio','Content-Type':'application/json'};
 async function api(url,body){
  const r=await fetch(url,body?{method:'POST',headers,body:JSON.stringify(body)}:{cache:'no-store'});
@@ -37,7 +37,7 @@ async function mutate(action){
 }
 function save(){dirty=true;$('state').textContent='Unsaved changes'}
 window.onbeforeunload=e=>{if(dirty){e.preventDefault();e.returnValue=''}};
-function canLeave(){return !saving&&(!dirty||confirm('Discard the changes to this post?'))}
+function canLeave(){return !saving&&!uploading&&(!dirty||confirm('Discard the changes to this post?'))}
 async function boot(selected){
  const r=await (await api('/api/library')).json();
  revision=r.revision;local=r.local;$('git').hidden=!local;
@@ -100,7 +100,7 @@ for(const b of document.querySelectorAll('[data-kind]'))b.onclick=()=>{
  const el=$('bodyField'),t=el.value.slice(el.selectionStart,el.selectionEnd),fence=String.fromCharCode(96).repeat(3);
  insert({h:'\n\n## '+(t||'Heading')+'\n\n',b:'**'+(t||'bold')+'**',code:'\n\n'+fence+'js\n'+(t||'// code')+'\n'+fence+'\n\n',table:'\n\n| Method | Result |\n| --- | ---: |\n| A | 1 |\n| B | 2 |\n\n'}[b.dataset.kind])
 };
-function file(kind){uploadKind=kind;$('file').value='';$('file').click()}
+function file(kind){if(saving||uploading)return;uploadKind=kind;$('file').value='';$('file').click()}
 $('attach').onclick=()=>file('lead');$('inside').onclick=()=>file('inline');
 $('remove').onclick=()=>{post.image='';post.wave=false;post.credit=post.alt=post.source='';$('alt').value=$('credit').value='';thumb();change()};
 $('file').onchange=async()=>{
@@ -109,12 +109,20 @@ $('file').onchange=async()=>{
  try{
 
  if(input.size>15000000){toast('Choose an image under 15 MB.');return}
+ uploading=true;
+ $('export').disabled=$('attach').disabled=$('inside').disabled=$('remove').disabled=true;
+ $('export').textContent='Uploading…';
  const resp=await fetch('/api/upload',{method:'POST',headers:{...headers,'Content-Type':input.type},body:input});
  if(!resp.ok)throw Error('Upload failed');
  const {path}=await resp.json();if(target!==post)return;
  if(uploadKind==='inline')insert('\n\n![Describe the image]('+path+')\n\n');
  else{post.image=path;post.wave=false;post.alt=post.credit=post.source='';$('alt').value=$('credit').value='';thumb();change()}
  }catch{toast('That file could not be opened.')}
+ finally{
+  uploading=false;
+  $('export').disabled=$('attach').disabled=$('inside').disabled=$('remove').disabled=false;
+  saveLabel()
+ }
 };
 function prepared(){
  const out={...post,slug:post.slug||autoSlug(post),name:post.name.trim(),body:post.body.trim()};
@@ -123,14 +131,14 @@ function prepared(){
 }
 function trouble(e){toast(e.message||'Unable to save. Keep this tab open and download a backup.')}
 async function publish(){
- if(saving)return;
+ if(saving||uploading)return;
  try{
   const p=prepared();saving=true;
   $('state').textContent='Saving…';$('editor').inert=true;
   const sent=await mutate({kind:'save',post:p,original:p.original});dirty=false;await boot(p.slug);
   if(sent?.error)return;
   if(sent?.enabled&&sent.changed){toast('Pushed to GitHub. Follow the Pages build in GitHub status.');return}
-  toast(p.draft?'Saved as draft':p.date>today()?'Saved for '+p.date+' UTC. Sync on that date for GitHub.':local?'Markdown saved in content/posts.':'Published to your journal.');
+  toast(p.draft?'Saved as draft':p.date>today()?'Saved for '+p.date+' UTC. Sync on that date for GitHub.':local?'Markdown saved in content/posts.':sent?.enabled?'GitHub is up to date.':'Saved in Studio. Automatic publishing is off.');
  }catch(e){$('state').textContent='Not saved';trouble(e)}
  finally{saving=false;$('editor').inert=false}
 }
@@ -252,7 +260,7 @@ window.addEventListener('resize',()=>{if(!$('workspace').hidden)resize()});
 boot().then(githubReturn).catch(e=>{trouble(e);$('state').textContent='Library unavailable';$('export').disabled=true});document.fonts.ready.then(resize);
 
 function saveLabel(){
- if(!post)return;
+ if(!post||uploading)return;
  const published=data.entries.some(x=>x.slug===post.original&&!x.draft);
  const cloud=data.github?.enabled;
  $('export').textContent=post.draft?(published?'Unpublish':'Save draft'):post.date>today()?'Save for later':cloud?(published?'Update live':'Publish'):(local?'Save post':'Publish privately');
@@ -268,7 +276,7 @@ function updateCloud(status){
  saveLabel()
 }
 function cloudDialog(){
- if(saving)return;
+ if(saving||uploading)return;
  const g=data.github;
  const warning=g.error?'<p class="warn">'+esc(g.error)+'</p>':'';
  const pages='<a href="https://github.com/hyvvs/blog/settings/pages" target="_blank" rel="noopener">Pages settings</a>';

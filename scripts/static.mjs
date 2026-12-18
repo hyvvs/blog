@@ -14,9 +14,10 @@ function emit(name,data){
 const d=e.transform(library,url.pathname);
 for(const [k,v] of Object.entries(e.resources))if(k.startsWith('assets/'))emit(k,v.bin?Buffer.from(v.text,'base64'):v.text);
 for(const f of ['spacegrotesk.txt','ibmplexmono.txt'])emit('assets/'+f,fs.readFileSync(path.join(root,'theme',f)));
-for(const name of fs.readdirSync(path.join(root,'content/images'))){
- const f='images/'+name;
- if(e.isPublicImage(library,f)&&store.get(f))emit(f,store.get(f));
+for(const name of e.publicImages(library)){
+ const file=path.join(root,'content',name);
+ if(!fs.existsSync(file))throw Error('Missing published image: content/'+name);
+ emit(name,fs.readFileSync(file));
 }
 const paths=new Set(['',...d.posts.flatMap(p=>['posts/'+p.slug+'/','collections/'+p.label.toLowerCase()+'/'])]);
 for(const route of paths)emit(route+'index.html',e.page(d,route,url.href));

@@ -40,7 +40,7 @@ function profileLinks(list){
    return u.href
  }))];
 }
-function renderMarkdown(raw,base){
+function renderMarkdown(raw,base,images){
  const r=new parser.Renderer();
  r.html=({text})=>escapeText(text);
  r.link=function({href,tokens}){
@@ -48,10 +48,27 @@ function renderMarkdown(raw,base){
   return safeLink(href)?'<a href="'+escapeText(href)+'">'+inner+'</a>':inner;
  };
  r.image=({href,text})=>{
+  if(images&&imagePath.test(href))images.add(href);
   const src=pictureURL(href,base);
   return src?'<img loading="lazy" src="'+escapeText(src)+'" alt="'+escapeText(text)+'">':escapeText(text);
  };
  return parser.parse(raw,{gfm:true,renderer:r});
+}
+// Collect only images that the Markdown renderer would actually display.
+// This includes reference definitions and titles, but excludes code samples.
+function postImages(post){
+ const images=new Set();
+ if(imagePath.test(post.image))images.add(post.image);
+ renderMarkdown(post.body,'/',images);
+ return images;
+}
+function publicImages(library){
+ const images=new Set(),today=todayUTC();
+ for(const post of library.entries){
+  if(post.draft||post.date>today)continue;
+  for(const name of postImages(post))images.add(name);
+ }
+ return images;
 }
 function transform(data,base,opts={}){
  const pics={},posts=[],seen=new Set();

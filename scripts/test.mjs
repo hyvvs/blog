@@ -151,7 +151,7 @@ test('Private GitHub App registration, scoped tokens, automatic saves, outage an
   async put(k,v,o){
    if(o?.onlyIf?.etagMatches&&o.onlyIf.etagMatches!==objects.get(k)?.etag)return null;
    if(o?.onlyIf?.etagDoesNotMatch&&objects.has(k))return null;
-   const obj={text:()=>v,json:()=>JSON.parse(v),etag:crypto.randomUUID()};
+   const obj={text:()=>v,json:()=>JSON.parse(v),body:v,etag:crypto.randomUUID()};
    objects.set(k,obj);return obj
   }
  }};
@@ -162,7 +162,7 @@ test('Private GitHub App registration, scoped tokens, automatic saves, outage an
  assert.equal((await run('api/github',{kind:'exchange',state:'invalid',code:'invalid'})).status,409);
  const {state,manifest}=await action({kind:'register'});assert.equal(manifest.public,false);
  assert.deepEqual(manifest.default_permissions,{contents:'write'});
- let offline=false,authCount=0;
+ let offline=false,authCount=0,access='read';
  t.mock.method(globalThis,'fetch',async(url,options)=>{
   if(offline)return new Response('',{status:503});
   const path=new URL(url).pathname+new URL(url).search;
@@ -175,20 +175,22 @@ test('Private GitHub App registration, scoped tokens, automatic saves, outage an
    if(path==='/repos/hyvvs/blog/installation')return Response.json({account:{login:'hyvvs'},id:10,app_id:101});
    assert.equal(path,'/app/installations/10/access_tokens');
    assert.deepEqual(body,{repositories:['blog'],permissions:{contents:'write'}});authCount++;
-   return Response.json({token:'installation'})
+   return Response.json({token:'installation',permissions:{contents:access}})
   }
   assert.ok(path.startsWith('/repos/hyvvs/blog/'));
   return Response.json(await git.api(path.slice('/repos/hyvvs/blog'.length),body,options.method))
  });
  const setup=await action({kind:'exchange',code:'testcode',state});assert.equal(setup.slug,'studio');
  assert.doesNotMatch(objects.get('studio-github/app').text(),/PRIVATE KEY/);
+ assert.match((await action({kind:'enable'})).error,/read and write/);
+ assert.equal(git.updates.length,0);access='write';
  const enabled=await action({kind:'enable'});assert.equal(enabled.enabled,true,enabled.error);assert.equal(git.updates.length,0);
  let revision='new';
  const save=async(post,original)=>{
   const reply=await (await run('api/library',{kind:'save',revision,post,original})).json();
   revision=reply.revision;return reply.delivery
  };
- await save(sample);assert.equal(authCount,1);
+ await save(sample);assert.equal(authCount,2);
  const live={...sample,draft:false,image:''};
  assert.equal((await save(live,live.slug)).changed,true);
  assert.equal(git.updates.length,1);
@@ -199,8 +201,69 @@ test('Private GitHub App registration, scoped tokens, automatic saves, outage an
  offline=false;assert.equal((await action({kind:'retry'})).changed,true);
  assert.equal(git.updates.length,2);
  await save(sample,live.slug);assert.equal(git.remote.has('content/posts/a-note.md'),false);
- await action({kind:'pause'});await save(live,live.slug);assert.equal(git.updates.length,3);
+ // Exercise both upload types through the Worker and build what Git actually received.
+ const upload=async bytes=>{
+  const r=new Request('https://journal.test/api/upload',{method:'POST',body:bytes,headers:{
+   'Content-Type':'image/png',Origin:'https://journal.test','X-After-Hours':'studio','oai-authenticated-user-id':'owner'
+  }});
+  const result=await worker.fetch(r,env);
+  assert.equal(result.status,200);
+  return (await result.json()).path
+ };
+ const cover=Buffer.from([137,80,78,71,0,255]),inline=Buffer.from([137,80,78,71,255,1]);
+ const lead=await upload(cover),figure=await upload(inline),unused=await upload(Buffer.from('private'));
+ const illustrated={...live,image:lead,body:'![Plot][ref]\n\n[ref]: '+figure+' "Plot"'};
+ assert.equal((await save(illustrated,live.slug)).changed,true);
+ assert.equal(git.updates.length,4);
+ assert.ok(!git.remote.has('content/'+unused));
+ const {dir}=temporary(t);
+ for(const folder of ['scripts','theme','studio','worker','vendor','examples']){
+  fs.cpSync(path.join(root,folder),path.join(dir,folder),{recursive:true})
+ }
+ for(const [name,sha] of git.remote){
+  if(!name.startsWith('content/'))continue;
+  const file=path.join(dir,name);
+  fs.mkdirSync(path.dirname(file),{recursive:true});fs.writeFileSync(file,git.blobs.get(sha))
+ }
+ const {execFileSync}=await import('node:child_process');
+ const build=()=>execFileSync(process.execPath,['scripts/static.mjs'],{cwd:dir,env:{...process.env,BLOG_URL:'https://hyvvs.github.io/blog/'},stdio:'pipe'});
+ build();
+ const site=path.join(dir,'_site');
+ assert.deepEqual(fs.readFileSync(path.join(site,lead)),cover);
+ assert.deepEqual(fs.readFileSync(path.join(site,figure)),inline);
+ const html=fs.readFileSync(path.join(site,'posts/a-note/index.html'),'utf8');
+ for(const name of [lead,figure])assert.ok(html.includes('/blog/'+name));
+ assert.doesNotMatch(html,/Browse examples|last-visible-edge|Connect GitHub/);
+ for(const file of ['feed.xml','sitemap.xml'])assert.match(fs.readFileSync(path.join(site,file),'utf8'),/https:\/\/hyvvs.github.io\/blog\/posts\/a-note\//);
+ assert.ok(!fs.existsSync(path.join(site,'studio')));
+ assert.ok(!fs.existsSync(path.join(site,unused)));
+ fs.unlinkSync(path.join(dir,'content',figure));
+ assert.throws(build,/Missing published image/);
+ await action({kind:'pause'});await save(live,live.slug);assert.equal(git.updates.length,4);
  await action({kind:'disconnect'});assert.ok(!objects.has('studio-github/app'))
+});
+test('Markdown media match the rendered figures, including references and titles, never code',async t=>{
+ const {db,dir}=temporary(t);
+ const body=[
+  '![Chart][figure]','[figure]: images/ref.png "Chart"','![Another](images/plot.webp "Plot")',
+  '![Again](images/ref.png)','~~~md\n![Code](images/private.png)\n~~~',
+  '![Remote](https://example.org/images/photo.jpg)','[unused]: images/private.png'
+ ].join('\n\n');
+ const post={...sample,draft:false,body};
+ const names=['images/test.png','images/ref.png','images/plot.webp'];
+ for(const name of [...names,'images/private.png'])await db.put(name,Buffer.from(name));
+ db.write(db.read(),{kind:'save',revision:db.read().revision,post});
+ const files=db.read(),library=lib.fromFiles(files);
+ assert.deepEqual([...lib.publicImages(library)],names);
+ for(const name of names)assert.ok(fs.existsSync(path.join(dir,'content',name)));
+ assert.ok(!fs.existsSync(path.join(dir,'content/images/private.png')));
+ assert.equal((await lib.handle(request('images/private.png'),db,false)).status,404);
+ const git=gitMock();
+ await lib.publishTree(files,db,{},git.api,()=>{});
+ assert.deepEqual([...git.remote.keys()].filter(k=>k.startsWith('content/images/')),names.map(n=>'content/'+n));
+ const missing=gitMock();
+ await assert.rejects(lib.publishTree(files,{get:()=>null},{},missing.api,()=>{}),/Missing image/);
+ assert.equal(missing.updates.length,0);
 });
 test('New mock articles can be opened privately even after publishing a real entry',async t=>{
  const {db}=temporary(t);db.write(db.read(),{kind:'save',revision:db.read().revision,post:{...sample,draft:false,image:''}});

@@ -20,7 +20,7 @@ export function bundle(embedded=false){
  const shell=read('theme/body.html');
  const studio=read('studio/index.html').replace('@@logic@@',()=>read('studio/app.js')).replace('@@zip@@',()=>read('vendor/fflate-index.js'));
  const parser='const parser=(()=>{const module={exports:{}},exports=module.exports;\n'+read('vendor/marked.min.js')+'\n return module.exports;})();';
- return [parser,'const examples='+JSON.stringify(samples)+';', 'const shell='+JSON.stringify(shell)+', studio='+JSON.stringify(studio)+', resources='+JSON.stringify(files)+';',read('worker/engine.js'),read('worker/github.js'),read('worker/index.js'), embedded?'export default service;':'export {handle,publishTree,githubPublisher,fromFiles,applyAction,transform,rss,page,resources,writePost,parsePost,examples,validateEntry,isPublicImage};'].join('\n')
+ return [parser,'const examples='+JSON.stringify(samples)+';', 'const shell='+JSON.stringify(shell)+', studio='+JSON.stringify(studio)+', resources='+JSON.stringify(files)+';',read('worker/engine.js'),read('worker/github.js'),read('worker/index.js'), embedded?'export default service;':'export {handle,publishTree,githubPublisher,fromFiles,applyAction,transform,rss,page,resources,writePost,parsePost,examples,validateEntry,isPublicImage,postImages,publicImages};'].join('\n')
 }
 export async function engine(){
  const src=bundle();return import('data:text/javascript;base64,'+Buffer.from(src).toString('base64'));

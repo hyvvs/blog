@@ -62,8 +62,7 @@ async function publishTree(files,storage,previous,call,verify){
  for(const p of live){
   validateEntry(p);
   await update('content/posts/'+p.slug+'.md',utf8(files.posts[p.slug]));
-  if(imagePath.test(p.image))needed.add(p.image);
-  for(const [,name] of p.body.matchAll(/!\[[^\]]*\]\((images\/[a-zA-Z0-9._-]+)\)/g))if(imagePath.test(name))needed.add(name);
+  for(const name of postImages(p))needed.add(name);
  }
  for(const name of needed){
   const path='content/'+name;
@@ -101,7 +100,7 @@ function githubPublisher(env,owner,storage){
   const install=await ghRequest(repository+'/installation',jwt);
   if(install.account?.login?.toLowerCase()!=='hyvvs'||install.app_id!==app.id)throw Error('Install this app on hyvvs/blog.');
   const session=await ghRequest('/app/installations/'+install.id+'/access_tokens',jwt,{repositories:['blog'],permissions:{contents:'write'}});
-  if(!session.token)throw Error('GitHub did not grant publishing access.');
+  if(!session.token||session.permissions?.contents!=='write')throw Error('Allow read and write access to contents for hyvvs/blog in the GitHub App settings.');
   return (path,body,method)=>ghRequest(repository+path,session.token,body,method)
  }
  async function status(){

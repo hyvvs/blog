@@ -22,7 +22,7 @@ export function publisher(root,storage,lib,execute=run){
   if(await git('diff','--cached','--name-only'))throw Error('Finish your existing staged Git changes first.');
   const head=await git('rev-parse','HEAD');
   if(head!==await git('rev-parse','origin/main'))throw Error('Sync your local commits with origin/main first.');
-  const index=lib.fromFiles(storage.read());
+  const index=lib.fromFiles(storage.read()),images=lib.publicImages(index);
   const files=(await git('status','--porcelain=v1','-z','--untracked-files=all','--','content')).split('\0').filter(Boolean);
   const items=[];
   for(const record of files){
@@ -32,7 +32,7 @@ export function publisher(root,storage,lib,execute=run){
    const full=join(root,path),present=existsSync(full);
    if(!present&&code!==' D')continue;
    if(present&&!lstatSync(full).isFile())throw Error('Only regular content files can be published.');
-   if(isImage.test(path)&&present&&!lib.isPublicImage(index,path.slice(8)))continue;
+   if(isImage.test(path)&&present&&!images.has(path.slice(8)))continue;
    if(isEntry.test(path)&&present){
     const p=index.entries.find(p=>'content/posts/'+p.slug+'.md'===path);
     if(!p||p.draft||p.date>new Date().toISOString().slice(0,10))continue;

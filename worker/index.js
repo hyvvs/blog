@@ -49,7 +49,7 @@ function storeFor(bucket){
  };
 }
 function isPublicImage(data,path){
- return data.entries.some(p=>!p.draft&&p.date<=todayUTC()&&(p.image===path||p.body.includes(']('+path+')')));
+ return publicImages(data).has(path);
 }
 async function handle(request,storage,authorized,local=false,github=null){
  const u=new URL(request.url),path=u.pathname.slice(1);
