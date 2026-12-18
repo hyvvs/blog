@@ -1,0 +1,44 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import {createHash} from 'node:crypto';
+import {root} from './bundle.mjs';
+export function disk(engine,dir=root){
+ const base=path.join(dir,'content'),priv=path.join(dir,'.private');
+ const pathOf=(name,draft)=>path.join(draft?path.join(priv,'drafts'):path.join(base,'posts'),name+'.md');
+ const media=(name,live)=>path.join(live?base:priv,name);
+ const permitted=name=>/^images\/[a-zA-Z0-9._-]+\.(?:png|jpe?g|gif|webp|avif)$/i.test(name);
+ const write=(file,raw)=>{fs.mkdirSync(path.dirname(file),{recursive:true});fs.writeFileSync(file+'.tmp',raw);fs.renameSync(file+'.tmp',file)};
+ const read=()=>{
+  const profile=JSON.parse(fs.readFileSync(path.join(base,'profile.json'),'utf8'));
+  const posts=Object.create(null);
+  for(const d of [false,true]){
+   const folder=path.dirname(pathOf('x',d));if(!fs.existsSync(folder))continue;
+   for(const name of fs.readdirSync(folder).sort().filter(f=>/^[a-z0-9-]+\.md$/.test(f))){
+    const raw=fs.readFileSync(path.join(folder,name),'utf8'),p=engine.parsePost(raw,name);
+    if(p.slug+'.md'!==name||Object.hasOwn(posts,p.slug))throw Error('Use a unique filename matching the slug: '+name);
+    posts[p.slug]=d?engine.writePost({...p,draft:true}):raw
+   }
+  }
+  return {...profile,posts,revision:createHash('sha256').update(JSON.stringify([profile,posts])).digest('hex')};
+ };
+ return {read,write(old,action){
+  const before=read();
+  if(before.revision!==old.revision)throw Error('File changed. Refresh first.');
+  const next=engine.applyAction(old,action);
+  if(action.kind==='profile')write(path.join(base,'profile.json'),JSON.stringify({author:next.author,bio:next.bio},null,2)+'\n');
+  else{
+   const key=action.post?.slug||action.slug;
+   if(action.kind==='save'){
+    const p=action.post;
+    if(!p.draft)for(const m of (p.image+' '+p.body).match(/images\/[a-zA-Z0-9._-]+\.(?:png|jpe?g|gif|webp|avif)/gi)||[]){
+     if(permitted(m)&&fs.existsSync(media(m,false)))write(media(m,true),fs.readFileSync(media(m,false)))
+    }
+    write(pathOf(key,p.draft),next.posts[key]);
+   }
+   for(const d of [true,false])if(action.kind==='remove'||d!==!!action.post.draft)fs.rmSync(pathOf(key,d),{force:true})
+  }
+  return read().revision;
+ },get(name){if(!permitted(name))return;for(const pub of [true,false])if(fs.existsSync(media(name,pub)))return fs.readFileSync(media(name,pub))},
+ put(name,buf){if(!permitted(name))throw Error('Invalid image.');write(media(name,false),new Uint8Array(buf))}
+ };
+}

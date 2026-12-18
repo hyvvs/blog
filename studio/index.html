@@ -1,0 +1,59 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>After Hours / Editor</title>
+<style>
+@font-face{font-family:Grotesk;src:url('/assets/spacegrotesk.ttf');font-weight:300 700}
+@font-face{font-family:Mono;src:url('/assets/mono.ttf')}
+
+*{box-sizing:border-box}html{background:#08090a;color:#eee;color-scheme:dark;--muted:#a4a6a8;--hair:#303134;font:16px Grotesk,Arial,sans-serif}
+body,h1,h2,p{margin:0}button,input,textarea,select{font:inherit;color:inherit;min-width:0}button,select{cursor:pointer}button{border:none;background:none;padding:0;text-align:left}button:hover{color:white;background:#202123}button:disabled{opacity:.5;cursor:default}input,textarea,select{background:transparent;border:0;border-bottom:1px solid var(--hair);padding:10px 0;width:100%;border-radius:0}select option{background:#1b1b1b}textarea{resize:vertical;line-height:1.55}input::placeholder,textarea::placeholder{color:#85888b}button:focus-visible,summary:focus-visible{outline:2px solid #afcee9;outline-offset:3px}input:focus,textarea:focus,select:focus{outline:none;border-color:#aaa}
+[hidden]{display:none!important}.mono,small,summary,.cap{font:400 11px/1.5 Mono,monospace;text-transform:uppercase;letter-spacing:.062em;color:var(--muted)}
+.top,.h,.switch,.actions,.brand,.foot,.tabs,.railHead{display:flex;align-items:center;gap:14px}.top,.h,.foot,.railHead{justify-content:space-between}
+.top{height:74px;padding:0 2.4vw;background:#000;border-bottom:1px solid var(--hair)}.brand{font-size:21px;font-weight:600;letter-spacing:-.05em;white-space:nowrap}.slash{display:block;width:34px;height:20px;margin-left:4px;background:repeating-linear-gradient(90deg,white 0 23%,transparent 23% 38.5%);transform:skew(-27deg)}
+.brand small{margin-left:6px}.top button,.actions button,.light,.border,.textbtn{font:500 14px Grotesk;letter-spacing:-.02em;padding:11px 16px}.border{border:1px solid #45474a}.light,button.light:hover{background:#eee;color:#080909}.light:hover{filter:brightness(.85)}
+.switch{gap:0;border:1px solid #3a3b3e}.switch button{padding:9px 16px;color:#bbb}.switch button.on{background:#26282a;color:white}
+.work{display:grid;grid-template-columns:clamp(225px,23vw,324px) minmax(0,1fr);height:calc(100dvh - 74px)}
+aside{border-right:1px solid var(--hair);overflow:auto;background:#0d0e0f;display:flex;flex-direction:column;scrollbar-width:thin}
+.railHead{padding:25px 22px 18px}.railHead h2{font-size:23px;font-weight:550;letter-spacing:-.045em}.railHead .light{padding:8px 11px}
+#items{flex:1;padding:0 12px}.item{display:block;width:100%;border-top:1px solid var(--hair);padding:14px 10px}.item strong{display:block;font-size:16px;font-weight:500;line-height:1.24;letter-spacing:-.025em;overflow-wrap:anywhere;margin-top:5px}.item small{font-size:10px}.item.on{background:#e8e8e6;color:#111}.item.on small{color:#414346}.railFoot{padding:20px 22px;display:grid;gap:15px}.railFoot button{font-size:14px}
+#editor{overflow:auto;scrollbar-width:thin}.sheet{max-width:925px;margin:auto;padding:clamp(24px,3vw,56px) clamp(24px,5vw,84px) 90px}
+#state{font:12px Mono;max-width:58%;color:#bbb}.cap{display:block}.fields{display:grid;grid-template-columns:1fr 1.2fr 1fr;gap:25px;margin-bottom:26px}.fields input,.fields select{font-size:15px}#titleField{font:550 clamp(34px,4.2vw,67px)/1.07 Grotesk;letter-spacing:-.055em;overflow:hidden;resize:none;padding:0;border:0;display:block;margin:30px 0 31px}
+.lead{display:grid;grid-template-columns:125px 1fr;align-items:center;gap:24px;padding-bottom:24px;border-bottom:1px solid var(--hair)}
+#attach{border:1px dashed #54565a;width:125px;height:88px;display:grid;place-items:center;overflow:hidden;color:#ddd;font-size:13px;background:#131416}
+#attach img{display:block;width:100%;height:86px;object-fit:contain}#intro{border:none;resize:none;font-size:19px;letter-spacing:-.02em;line-height:1.4;padding:0}
+#remove{margin-top:7px;display:block;font:11px Mono;color:#aaa}.tabs{gap:2px;flex-wrap:wrap;padding:10px 0;border-bottom:1px solid var(--hair)}.tabs button{padding:8px 11px;font-size:14px}.tabs small{margin-left:auto}
+#bodyField{font:400 16px/1.75 Mono,monospace;letter-spacing:-.025em;min-height:290px;overflow:hidden;resize:none;border:none;padding-top:22px}
+details{border-block:1px solid var(--hair);padding:16px 0}summary{cursor:pointer}details label,dialog label{display:block;margin:18px 0}details p,dialog p,.hint{color:#b6b8bb;line-height:1.45;font-size:14px;margin:12px 0}.foot{padding-top:18px}.textbtn{padding-left:0}.foot .textbtn{color:#c1b6b3}
+dialog{background:#101112;color:#f5f5f5;border:1px solid #414346;width:min(92%,520px);padding:27px}dialog::backdrop{background:#000c}dialog h2{font-size:29px;letter-spacing:-.045em;font-weight:550}dialog .actions{margin-top:22px;flex-wrap:wrap}
+#viewer{height:calc(100dvh - 74px);background:#18191b;display:flex;align-items:center;justify-content:center;flex-direction:column}
+#viewbar{height:46px;display:flex;align-items:center;gap:20px;font-size:13px;width:100%;padding:0 2.4vw;border-bottom:1px solid var(--hair)}#viewbar small{margin-left:auto;font-size:10px}iframe{display:block;flex:1;min-height:0;width:100%;border:0;background:#000}iframe.phone{max-width:390px}
+#toast{position:fixed;bottom:15px;left:50%;transform:translateX(-50%);padding:12px 18px;background:#ededeb;color:#151618;font-size:14px;max-width:90%;z-index:5;box-shadow:0 4px 12px #0005}#showRail{display:none}
+@media(max-width:850px){.brand small,.tabs small{display:none}.brand{font-size:17px;gap:9px}.top button{padding:9px 12px}.top{gap:9px}.work{grid-template-columns:220px minmax(0,1fr)}.sheet{padding:24px}.fields{gap:12px}.fields input,.fields select{font-size:13px}.lead{grid-template-columns:92px 1fr;gap:15px}#attach{width:92px}#bodyField{font-size:14px}}
+@media(max-width:685px){.work{display:block;height:auto}#showRail{display:inline-block}aside{display:none}aside.open{display:flex;position:fixed;top:64px;bottom:0;left:0;z-index:4;width:85%;max-width:345px;box-shadow:50px 0 0 50vw #0008}#brandname,#backups{display:none}.top{height:64px;position:sticky;top:0;z-index:3}.top button{font-size:12px;padding:9px 10px}#viewer{height:calc(100dvh - 64px)}#viewbar{gap:10px;justify-content:space-between}#viewbar small,.slash{display:none}#state{font-size:10px}.sheet{padding:20px 16px 80px}.fields{grid-template-columns:1fr 1.35fr 1fr;gap:9px}.fields input,.fields select{font-size:12px}.tabs button{padding:7px 8px}#titleField{margin:22px 0}#intro{font-size:16px}.actions{gap:6px}#bodyField{font-size:15px}}
+</style>
+<div class="top"><div class="brand"><i class="slash"></i><span id="brandname">After Hours</span><small>Editor</small><button id="showRail">Posts +</button></div><div class="switch"><button id="write" class="on">Write</button><button id="view">Preview</button></div><div class="actions"><button id="backups">Backup</button><button id="export" class="light">Save post</button></div></div>
+<div class="work" id="workspace">
+<aside id="rail"><div class="railHead"><h2>Posts</h2><button class="light" id="add">+ New</button></div><div id="items"></div><div class="railFoot"><button id="profile">Author profile ↗</button><button id="manage">Markdown &amp; backups</button><a href="/" style="color:inherit;font-size:14px">Open journal</a><button id="how">How it works ↗</button></div></aside>
+<div id="editor"><div class="sheet">
+<div class="h"><small id="label">New post</small><span id="state" aria-live="polite"></span></div>
+<textarea id="titleField" rows="1" autocomplete="off" placeholder="Post title" aria-label="Post title"></textarea>
+<div class="fields">
+<label><span class="cap">Collection</span><select id="group"><option>Projects</option><option>Writing</option><option>Studies</option><option>Lab</option></select></label>
+<label><span class="cap">Date</span><input id="date" type="date"></label>
+<label><span class="cap">Status</span><select id="status"><option>Draft</option><option>Published</option></select></label>
+</div>
+<div class="lead"><div><button id="attach" aria-label="Change lead image"></button><button id="remove">Remove</button></div><textarea id="intro" rows="3" placeholder="Optional introduction. Leave blank to use an excerpt." aria-label="Introduction" maxlength="350"></textarea></div>
+<div class="tabs"><button data-kind="h">Heading</button><button data-kind="b"><b>Bold</b></button><button data-kind="code">Code</button><button data-kind="table">Table</button><button id="inside">+ Image</button><small>Markdown</small></div>
+<textarea id="bodyField" aria-label="Body in Markdown" spellcheck="false" placeholder="Start writing here…" rows="8"></textarea>
+<details id="extras"><summary>Post link, image description &amp; margin note</summary>
+<label><span class="cap">Post link</span><input id="slug" placeholder="Generated on first save"></label>
+<label><span class="cap">Image description</span><input id="alt"></label><label><span class="cap">Image credit</span><input id="credit"></label>
+<label><span class="cap">Repository URL</span><input id="repo" type="url"></label><label><span class="cap">Demo URL</span><input id="demo" type="url"></label><label><span class="cap">Margin note</span><textarea rows="3" id="note"></textarea></label>
+<p class="hint">A post link stays the same when you change the title. Edit it only if you want to change the URL.</p></details>
+<div class="foot"><button id="erase" class="textbtn">Delete post</button><button id="md" class="border">Download Markdown ↓</button></div>
+</div></div></div>
+<div id="viewer" hidden><div id="viewbar"><a style="color:inherit" href="/" target="_blank">View journal</a><button id="phone">Phone width</button><small>Draft preview</small></div><iframe id="preview" title="Blog preview" sandbox="allow-scripts allow-popups allow-popups-to-escape-sandbox"></iframe></div>
+<input id="file" type="file" hidden accept="image/png,image/jpeg,image/gif,image/webp,image/avif"><input type="file" hidden id="restore" accept=".json,.md,.zip">
+<dialog id="modal"><div class="h"><h2 id="heading"></h2><button id="close" aria-label="Close dialog">Close ×</button></div><div id="msg"></div><div id="buttons" class="actions"></div></dialog>
+<div id="toast" role="status" hidden></div>
+<script>@@zip@@
+</script><script>@@logic@@
+</script></html>

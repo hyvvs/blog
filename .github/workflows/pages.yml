@@ -1,0 +1,51 @@
+name: Test and publish After Hours
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+  schedule:
+    - cron: "18 1 * * *"
+permissions:
+  contents: read
+concurrency:
+  group: journal-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    outputs:
+      ready: ${{ steps.articles.outputs.ready }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm test
+      - run: npm run build
+        env:
+          BLOG_URL: ${{ vars.BLOG_URL }}
+      - id: articles
+        run: |
+          if [ -d _site/posts ]; then
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          else
+            echo 'No published entries. The private examples are excluded.' >> "$GITHUB_STEP_SUMMARY"
+          fi
+      - uses: actions/upload-pages-artifact@v3
+        if: github.event_name != 'pull_request'
+        with:
+          path: _site
+  pages:
+    needs: build
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && (needs.build.outputs.ready == 'true' || vars.PUBLISH_EMPTY_SITE == 'true')
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - id: deploy
+        uses: actions/deploy-pages@v4

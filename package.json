@@ -1,0 +1,7 @@
+{
+  "name":"after-hours-blog",
+  "private":true,
+  "type":"module",
+  "engines":{"node":">=22"},
+  "scripts":{"dev":"node scripts/dev.mjs","start":"node scripts/dev.mjs","build":"node scripts/static.mjs","test":"node --test scripts/test.mjs","worker":"node scripts/bundle.mjs"}
+}
