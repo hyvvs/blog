@@ -1,0 +1,11 @@
+node_modules/
+dist/
+_site/
+.preview/
+.private/
+content/drafts/
+content/**/*.draft.md
+.env
+.env.*
+*.backup.json
+.DS_Store
