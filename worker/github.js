@@ -11,7 +11,7 @@ async function ghRequest(path,auth,body,method=body?'POST':'GET'){
  const headers={'User-Agent':'After-Hours-Studio',Accept:'application/vnd.github+json','Content-Type':'application/json','X-GitHub-Api-Version':'2022-11-28'};
  if(auth)headers.Authorization='Bearer '+auth;
  let res;
- try{res=await fetch('https://api.github.com'+path,{redirect:'error',method,headers,body:body?JSON.stringify(body):undefined,signal:AbortSignal.timeout(20000)})}
+ try{res=await fetch('https://api.github.com'+path,{redirect:'manual',method,headers,body:body?JSON.stringify(body):undefined,signal:AbortSignal.timeout(20000)})}
  catch{throw Error('GitHub is unreachable. Retry in a moment.')}
  if(!res.ok){
   const reason=({401:'Check your GitHub App installation.',403:'Check access to hyvvs/blog and branch rules.',404:'Make sure the app is installed on hyvvs/blog.',409:'The branch changed. Retry to pick up the latest changes.',422:'GitHub rejected the update. Check main and retry.'})[res.status]||'Retry in a moment.';
@@ -93,7 +93,7 @@ async function publishTree(files,storage,previous,call,verify){
 async function deploymentStatus(commit,url){
  if(!/^[a-f0-9]{40}$/.test(commit))return {state:'No commit recorded'};
  try{
-  const res=await fetch(url+'deployment.json?commit='+commit,{redirect:'error',signal:AbortSignal.timeout(6000),headers:{'Cache-Control':'no-cache'}});
+  const res=await fetch(url+'deployment.json?commit='+commit,{redirect:'manual',signal:AbortSignal.timeout(6000),headers:{'Cache-Control':'no-cache'}});
   if(res.ok&&(await res.json()).commit===commit)return {state:'Live on Pages'};
  }catch{}
  try{

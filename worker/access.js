@@ -10,7 +10,7 @@ async function accessKey(issuer,kid){
  const now=Date.now();
  if(accessKeys?.issuer!==issuer||now>=accessKeys.until||
     (!accessKeys.keys.has(kid)&&now-accessKeys.loaded>60000)){
-  const response=await fetch(issuer+'/cdn-cgi/access/certs',{redirect:'error',signal:AbortSignal.timeout(6000)});
+  const response=await fetch(issuer+'/cdn-cgi/access/certs',{redirect:'manual',signal:AbortSignal.timeout(6000)});
   if(!response.ok)throw Error('Signing keys unavailable');
   const {keys}=await response.json();
   const valid=keys.filter(k=>k.kty==='RSA'&&k.kid&&(!k.alg||k.alg==='RS256')&&(!k.use||k.use==='sig'));

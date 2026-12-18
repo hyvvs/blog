@@ -21,7 +21,11 @@ async function signAccess(options={},header={}){
 }
 const certs=()=>Response.json({keys:[testJwk]});
 function accessFetch(t,other=async()=>{throw Error('Unexpected request')}){
- t.mock.method(globalThis,'fetch',(url,opts)=>url===testIssuer+'/cdn-cgi/access/certs'?certs():other(url,opts))
+ t.mock.method(globalThis,'fetch',(url,opts)=>{
+  // The pinned Workers runtime supports manual redirect handling. Never forward App authorization.
+  assert.equal(opts.redirect,'manual');
+  return url===testIssuer+'/cdn-cgi/access/certs'?certs():other(url,opts)
+ })
 }
 async function signedRequest(path,body,user='owner'){
  const req=request(path,body);
