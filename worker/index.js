@@ -51,10 +51,10 @@ function storeFor(bucket){
 function isPublicImage(data,path){
  return publicImages(data).has(path);
 }
-async function handle(request,storage,authorized,local=false,github=null){
+async function handle(request,storage,authorized,local=false,github=null,exampleCatalog=authorized?examples:null){
  const u=new URL(request.url),path=u.pathname.slice(1);
  if(path.startsWith('assets/')||path.startsWith('samples/')){
-  if(!Object.hasOwn(resources,path)||(!authorized&&path.startsWith('samples/')))return result('Not found','text/plain',404);
+  if(!Object.hasOwn(resources,path)||(!exampleCatalog&&path.startsWith('samples/')))return result('Not found','text/plain',404);
   const a=resources[path];return result(a.bin?bytes(a.text):a.text,fileType(path),200,'private, max-age=600');
  }
  if(path.startsWith('studio')||path.startsWith('api/')){
@@ -99,9 +99,10 @@ async function handle(request,storage,authorized,local=false,github=null){
   if(!authorized&&!isPublicImage(library,path))return result('Not found','text/plain',404);
   const file=await storage.get(path);return file?result(file,fileType(path),200,'private, max-age=3600'):result('Not found','text/plain',404);
  }
- const demo=authorized&&u.searchParams.get('examples')==='1';
- const d=transform(demo?{...library,entries:[]}:library,'/',{editor:authorized,examples:authorized?examples:null});
- if(path==='feed.xml')return result(rss(d,u.origin+'/'),'application/rss+xml; charset=utf-8');
+ // The feed always follows published posts, including while the reader shows examples.
+ if(path==='feed.xml')return result(rss(transform(library,'/'),u.origin+'/'),'application/rss+xml; charset=utf-8');
+ const demo=exampleCatalog&&u.searchParams.get('examples')==='1';
+ const d=transform(demo?{...library,entries:[]}:library,'/',{editor:authorized,examples:exampleCatalog});
  if(path&&!d.posts.some(p=>path==='posts/'+p.slug+'/')&&!groups.some(g=>path==='collections/'+g.toLowerCase()+'/')){
   if(!path.endsWith('/')&&/^(posts|collections)\/[a-z0-9-]+$/.test(path))return Response.redirect(u.href.replace(u.pathname,u.pathname+'/'),301);
   return result('Page not found.','text/plain',404);
@@ -122,7 +123,9 @@ const service={
    const editing=Boolean(user&&owner===user);
    const landing=Boolean(user&&!owner&&req.method==='GET'&&!/^\/(studio|api)/.test(new URL(req.url).pathname));
    const storage=storeFor(env.BUCKET);
-   return await handle(req,storage,editing||landing,false,editing?githubPublisher(env,user,storage):null)
+   // The private Site supplies the built-in catalog to readers independently of
+   // Studio access. Only the editor may open private files or publishing APIs.
+   return await handle(req,storage,editing||landing,false,editing?githubPublisher(env,user,storage):null,examples)
   }catch(err){
    const api=new URL(req.url).pathname.startsWith('/api/');
    if(!api)console.error(err.message);
