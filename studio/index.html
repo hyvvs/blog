@@ -31,7 +31,7 @@ dialog{background:#101112;color:#f5f5f5;border:1px solid #414346;width:min(92%,5
 </style>
 <div class="top"><div class="brand"><i class="slash"></i><span id="brandname">After Hours</span><small>Editor</small><button id="showRail">Posts +</button></div><div class="switch"><button id="write" class="on">Write</button><button id="view">Preview</button></div><div class="actions"><button id="backups">Backup</button><button id="export" class="light">Save post</button></div></div>
 <div class="work" id="workspace">
-<aside id="rail"><div class="railHead"><h2>Posts</h2><button class="light" id="add">+ New</button></div><div id="items"></div><div class="railFoot"><button id="profile">Author profile ↗</button><button id="manage">Markdown &amp; backups</button><a href="/" style="color:inherit;font-size:14px">Open journal</a><button id="how">How it works ↗</button></div></aside>
+<aside id="rail"><div class="railHead"><h2>Posts</h2><button class="light" id="add">+ New</button></div><div id="items"></div><div class="railFoot"><button id="profile">Author profile ↗</button><button id="git" hidden>Publish to GitHub</button><button id="manage">Markdown &amp; backups</button><a href="/" style="color:inherit;font-size:14px">Open journal</a><button id="how">How it works ↗</button></div></aside>
 <div id="editor"><div class="sheet">
 <div class="h"><small id="label">New post</small><span id="state" aria-live="polite"></span></div>
 <textarea id="titleField" rows="1" autocomplete="off" placeholder="Post title" aria-label="Post title"></textarea>
@@ -47,7 +47,7 @@ dialog{background:#101112;color:#f5f5f5;border:1px solid #414346;width:min(92%,5
 <label><span class="cap">Post link</span><input id="slug" placeholder="Generated on first save"></label>
 <label><span class="cap">Image description</span><input id="alt"></label><label><span class="cap">Image credit</span><input id="credit"></label>
 <label><span class="cap">Repository URL</span><input id="repo" type="url"></label><label><span class="cap">Demo URL</span><input id="demo" type="url"></label><label><span class="cap">Margin note</span><textarea rows="3" id="note"></textarea></label>
-<p class="hint">A post link stays the same when you change the title. Edit it only if you want to change the URL.</p></details>
+<p class="hint">A post link stays the same when you change the title. Choose it before your first save.</p></details>
 <div class="foot"><button id="erase" class="textbtn">Delete post</button><button id="md" class="border">Download Markdown ↓</button></div>
 </div></div></div>
 <div id="viewer" hidden><div id="viewbar"><a style="color:inherit" href="/" target="_blank">View journal</a><button id="phone">Phone width</button><small>Draft preview</small></div><iframe id="preview" title="Blog preview" sandbox="allow-scripts allow-popups allow-popups-to-escape-sandbox"></iframe></div>

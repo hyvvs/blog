@@ -17,7 +17,7 @@ Open [the journal](http://127.0.0.1:5173/) or [Studio](http://127.0.0.1:5173/stu
 1. Choose **Author profile** and set a name or alias and bio.
 2. Choose **New**, pick a collection and write Markdown. Adding an image, summary, margin note or project links is optional. Use **Preview** to check desktop and phone layouts.
 3. Choose **Save post**. A draft stays under `.private/drafts/`. Choose **Published** and save to write a Markdown file under `content/posts/`. Uploaded files used by that post are copied into `content/images/`. You can edit the same files in your code editor. Reload Studio after external changes. It rejects stale saves.
-4. Review the content changes before pushing. This repository is public. Do not commit any private material, including scheduled or unpublished files. Changing back to Draft removes a post from the next build but cannot erase Git history. Remove unused public media explicitly.
+4. In the local Studio choose **Publish to GitHub**, review the file list and select **Push to main**. This uses the Git credentials already configured on your computer. You can also use the terminal commands below. Review the content changes before pushing. This repository is public. Do not commit any private material, including scheduled or unpublished files. Changing back to Draft removes a post from the next build but cannot erase Git history. Remove unused public media explicitly.
 
 ```sh
 git add content
@@ -59,7 +59,7 @@ The public output is `_site/`. It contains no editor, backup or draft files. Pos
 
 The private hosted version has its own persistent file store. Save as **Published** there to update the private journal. It does not sign in to GitHub or change your repository. Use **Markdown & backups → Published ZIP** and merge the exported `content/` folder into your clone, then review and push. A ZIP adds or updates files. Remove old posts explicitly to mirror deletions. The local editor is the direct Git workflow.
 
-**Private backup** includes drafts, media and the profile. Keep the ZIP outside the public checkout. To restore into the hosted editor, choose **Import .md or .zip**. Entries import as drafts and existing slugs are skipped. Restore the author profile separately from `content/profile.json`. To restore a local backup use the archived files directly. The previous mockup's sample text and reference images are for private evaluation and never included in the static build. Their source links appear beside the figures.
+**Private backup** includes drafts, media and the profile. Keep the ZIP outside the public checkout. To restore into the hosted editor, choose **Import Markdown, ZIP or editor JSON**. Entries import as drafts and existing slugs are skipped. The earlier After Hours offline editor’s saved JSON backups are also accepted as private drafts. Restore the author profile separately from `content/profile.json`. To restore a local backup use the archived files directly. The previous mockup's sample text and reference images are for private evaluation and never included in the static build. Their source links appear beside the figures.
 
 The hosted Worker requires an owner-only access policy and a private R2 binding named BUCKET. The first authenticated Studio visit pins the owner's platform identity. Open Studio before considering any wider audience. Use the static build for public hosting.
 

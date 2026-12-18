@@ -2,8 +2,8 @@
 const $=id=>document.getElementById(id), labels=['Projects','Writing','Studies','Lab'];
 const today=()=>{let d=new Date();return new Date(+d-d.getTimezoneOffset()*60000).toISOString().slice(0,10)};
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
-const slugify=s=>s.normalize('NFKD').toLowerCase().replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]+/g,'-').replace(/^-+|-+$/g,'').slice(0,85);
-let data={version:1,author:'',bio:'',entries:[],selected:'absolute-zero',examples:true},post,db,timer,toastTimer,uploadKind,dirty=false;
+const slugify=s=>s.normalize('NFKD').toLowerCase().replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]+/g,'-').replace(/^-+|-+$/g,'').slice(0,85).replace(/-+$/,'');
+let data={author:'',bio:'',entries:[]},post,toastTimer,uploadKind,dirty=false;
 const list=()=>data.entries;
 const esc=s=>s.replace(/[&<>"']/g,v=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[v]));
 function toast(msg){$('toast').hidden=false;$('toast').textContent=msg;clearTimeout(toastTimer);toastTimer=setTimeout(()=>$('toast').hidden=true,4100)}
@@ -35,7 +35,7 @@ window.onbeforeunload=e=>{if(dirty){e.preventDefault();e.returnValue=''}};
 function canLeave(){return !saving&&(!dirty||confirm('Discard the changes to this post?'))}
 async function boot(selected){
  const r=await (await api('/api/library')).json();
- revision=r.revision;local=r.local;
+ revision=r.revision;local=r.local;$('git').hidden=!local;
  data={...r,entries:r.entries.map(p=>({...p,original:p.slug}))};
  dirty=false;
  if(data.entries.length)load(data.entries.find(p=>p.slug===selected)||data.entries[0]);
@@ -73,7 +73,7 @@ function load(p){
  $('editor').scrollTop=0;window.scrollTo(0,0);rows();resize();thumb()
 }
 function create(){if(!canLeave())return;const p=entry();load(p);$('titleField').focus()}
-function own(){}
+
 const photo=name=>name.startsWith('images/')?'/'+name:name;
 function autoSlug(p){
  const base=slugify(p.name)||'note-'+p.key;
@@ -82,13 +82,13 @@ function autoSlug(p){
 }
 function change(){rows();resize();save()}
 for(const [k,id] of Object.entries(fields)){
- $(id).oninput=()=>{const v=$(id).value;own();post[k]=v;$(id).value=v;change()}
+ $(id).oninput=()=>{const v=$(id).value;post[k]=v;$(id).value=v;change()}
 }
 $('slug').onchange=()=>{if(post.sample)return;post.slug=slugify(post.slug)||autoSlug(post);$('slug').value=post.slug;change()};
-$('group').onchange=()=>{own();post.g=$('group').selectedIndex;change()};
+$('group').onchange=()=>{post.g=$('group').selectedIndex;change()};
 $('status').onchange=()=>{post.draft=$('status').selectedIndex===0;if(!post.slug&&!post.draft&&post.name.trim()){post.slug=autoSlug(post);$('slug').value=post.slug}change()};
 function insert(str){
- const el=$('bodyField');own();el.setRangeText(str,el.selectionStart,el.selectionEnd,'end');post.body=el.value;change();el.focus()
+ const el=$('bodyField');el.setRangeText(str,el.selectionStart,el.selectionEnd,'end');post.body=el.value;change();el.focus()
 }
 for(const b of document.querySelectorAll('[data-kind]'))b.onclick=()=>{
  const el=$('bodyField'),t=el.value.slice(el.selectionStart,el.selectionEnd),fence=String.fromCharCode(96).repeat(3);
@@ -96,7 +96,7 @@ for(const b of document.querySelectorAll('[data-kind]'))b.onclick=()=>{
 };
 function file(kind){uploadKind=kind;$('file').value='';$('file').click()}
 $('attach').onclick=()=>file('lead');$('inside').onclick=()=>file('inline');
-$('remove').onclick=()=>{own();post.image='';post.wave=false;post.credit=post.alt=post.source='';$('alt').value=$('credit').value='';thumb();change()};
+$('remove').onclick=()=>{post.image='';post.wave=false;post.credit=post.alt=post.source='';$('alt').value=$('credit').value='';thumb();change()};
 $('file').onchange=async()=>{
  const input=$('file').files[0],target=post;if(!input)return;
  if(!/^image\/(png|jpeg|webp|gif|avif)$/i.test(input.type)){toast('Choose PNG, JPEG, GIF, AVIF or WebP.');return}
@@ -169,10 +169,35 @@ function parse(raw){
  lines.shift();const g=labels.indexOf(m.collection);
  return {...entry(),name:m.title||'',g:g<0?1:g,date:m.date||today(),slug:slugify(m.slug||m.title||''),body:lines.join('\n').trim(),image:m.image||'',note:m.note||'',alt:m.alt||'',credit:m.credit||'',repo:m.repo||'',demo:m.demo||'',dek:m.summary||'',wave:m.interactive==='wave',draft:true}
 }
-$('restore').accept='.md,.zip';
+async function oldImage(value){
+ if(!value)return '';
+ if(!/^data:image\/(png|jpeg|gif|webp|avif);base64,/i.test(value))throw Error('Use an After Hours backup with embedded images.');
+ const file=await (await fetch(value)).blob();
+ const resp=await fetch('/api/upload',{method:'POST',headers:{...headers,'Content-Type':file.type},body:file});
+ if(!resp.ok)throw Error('Image failed to import.');
+ return (await resp.json()).path
+}
+$('restore').accept='.md,.zip,.json';
 $('restore').onchange=async()=>{
  const file=$('restore').files[0];if(!file)return;
  try{
+  if(file.name.endsWith('.json')){
+   const old=JSON.parse(await file.text());
+   if(old.version!==1||!Array.isArray(old.entries))throw Error('Expected an After Hours editor backup.');
+   modal('Import earlier editor backup','<p>Import '+old.entries.length+' saved posts as drafts. Existing posts and profile will stay unchanged.</p>',[['Import drafts',()=>{
+    (async()=>{
+     for(const item of old.entries){
+      if(item.sample)continue;
+      const p={...entry(),name:item.name||'Untitled',g:item.g,date:item.date||today(),body:item.body||item.dek||'Draft',alt:item.alt||'',credit:item.credit||'',note:item.note||'',dek:item.dek||'',image:await oldImage(item.image)};
+      for(const [id,value] of Object.entries(item.attachments||{})){
+       if(p.body.includes(']('+id+')'))p.body=p.body.replaceAll(']('+id+')',']('+await oldImage(value)+')');
+      }
+      p.slug=autoSlug(p);await mutate({kind:'save',post:p});data.entries.push(p);
+     }
+     await boot();toast('Imported saved entries as drafts.')
+    })().catch(trouble)
+   }],['Cancel',()=>{}]]);return
+  }
   if(file.name.endsWith('.md')){const p=parse(await file.text());p.slug=autoSlug(p);load(p);save();return}
   if(file.size>50000000)throw Error('Use a smaller archive or import individual Markdown files.');
   const zip=fflate.unzipSync(new Uint8Array(await file.arrayBuffer()),{filter:x=>x.originalSize<16000000});
@@ -196,9 +221,22 @@ $('restore').onchange=async()=>{
  }catch(e){trouble(e)}
 };
 function manage(){
- modal('Markdown & backups','<p>Download published Markdown and images to your repository’s content folder. A private backup also contains unpublished entries. Keep it outside Git. Save your changes first.</p>',[['Published ZIP',()=>backup(false).catch(trouble)],['Private backup',()=>backup(true).catch(trouble)],['Import .md or .zip',()=>{if(canLeave()){$('restore').value='';$('restore').click()}}]])
+ modal('Markdown & backups','<p>Download published Markdown and images to your repository’s content folder. A private backup also contains unpublished entries. Keep it outside Git. Save your changes first.</p>',[['Published ZIP',()=>backup(false).catch(trouble)],['Private backup',()=>backup(true).catch(trouble)],['Import Markdown, ZIP or editor JSON',()=>{if(canLeave()){$('restore').value='';$('restore').click()}}]])
 }
 $('backups').onclick=$('manage').onclick=manage;
 $('how').onclick=()=>modal('After Hours','<p>Set your author profile once. Choose New, write in Markdown and preview. Save as a draft or select Published and save to put the post on the index. Changing a published post to Draft takes it offline.</p><p>Use a leading image or leave the field empty. Add code, tables, links and inline figures as you write.</p><p>'+(local?'This editor writes to your local checkout. Commit and push content to update GitHub.':'This workspace stores your writing privately. Download Published ZIP to move posts into GitHub.')+'</p>',[['Close',()=>{}]]);
+$('git').onclick=async()=>{
+ if(dirty){toast('Save your current post before reviewing Git changes.');return}
+ const requestGit=async action=>(await api('/api/git',action)).json();
+ try{
+  const {items,token}=await requestGit({kind:'review'});
+  if(!items.length){toast('No publishable changes. Drafts and future posts are excluded.');return}
+  const files=items.map(x=>'<li>'+esc(x.change)+' '+esc(x.path)+'</li>').join('');
+  modal('Publish to GitHub','<p>Commit and push these saved files to the public repository hyvvs/blog on main. This starts the Pages workflow.</p><ul style="font:13px Mono;overflow-wrap:anywhere">'+files+'</ul>',[['Push to main',()=>{
+   $('git').disabled=true;
+   requestGit({kind:'push',token}).then(r=>toast('Pushed '+r.published+' files to GitHub.')).catch(e=>modal('GitHub', '<p>'+esc(e.message)+'</p>',[['Close',()=>{}]])).finally(()=>$('git').disabled=false)
+  }],['Cancel',()=>{}]])
+ }catch(e){trouble(e)}
+};
 window.addEventListener('resize',()=>{if(!$('workspace').hidden)resize()});
 boot().catch(e=>{trouble(e);$('state').textContent='Library unavailable';$('export').disabled=true});document.fonts.ready.then(resize);

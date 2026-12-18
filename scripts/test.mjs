@@ -68,3 +68,22 @@ test('Owner workspace persistence and conflict detection',async()=>{
  assert.equal((await (await run('api/library')).json()).entries[0].slug,'a-note');
  assert.match(await (await run('posts/a-note/',null,'')).text(),/A field note/);
 });
+test('Local Git review excludes drafts and refuses stale approvals',async t=>{
+ const {db,dir}=temporary(t);const {publisher}=await import('./publish.mjs');
+ const calls=[];
+ const mock=async(cmd,args)=>{
+  const key=args.join(' ');calls.push(key);
+  const stdout={'remote get-url --push origin':'git@github.com:hyvvs/blog.git','branch --show-current':'main','rev-parse HEAD':'abc','rev-parse origin/main':'abc'}[key]??(args[0]==='status'?'?? content/posts/a-note.md\0?? content/images/private.png\0':'');
+  return {stdout}
+ };
+ const run=publisher(dir,db,lib,mock);
+ const save=post=>db.write(db.read(),{kind:'save',revision:db.read().revision,post,original:post.slug});
+ save(sample);assert.equal((await run({kind:'review'})).items.length,0);
+ save({...sample,draft:false});const plan=await run({kind:'review'});
+ assert.equal(plan.items.length,1);assert.equal(plan.items[0].path,'content/posts/a-note.md');
+ save({...sample,draft:false,name:'Revised'});
+ await assert.rejects(run({kind:'push',token:plan.token}),/review changed/);
+ assert.equal(calls.some(x=>x.startsWith('push ')),false);
+ const next=await run({kind:'review'});await run({kind:'push',token:next.token});
+ assert.equal(calls.at(-1),'push origin HEAD:refs/heads/main');
+});
