@@ -1,5 +1,5 @@
 const $=id=>document.getElementById(id), reduce=matchMedia('(prefers-reduced-motion:reduce)');
-const {author,bio,links,posts,pics,example,editor,base,preview,initial}=JSON.parse(document.getElementById('payload').textContent);
+const {author,avatar,bio,links,posts,pics,example,editor,base,preview,initial}=JSON.parse(document.getElementById('payload').textContent);
 const labels=['Projects','Writing','Studies','Lab'],num=i=>String(i).padStart(2,'0'),vis={};
 let active='',depth=0,angle=-.48,tilt=.43,mode=2,paused=reduce.matches,time=0,drag=null;
 
@@ -36,7 +36,14 @@ function animate(el,frames,duration=540,delay=0,curve=ease){
 function enter(el,delay=0,dx=0){animate(el,[{opacity:0,transform:'translate('+dx+'px,19px)'},{opacity:1,transform:'none'}],510,delay,'cubic-bezier(.17,.8,.25,1)')}
 function setIdentity(){
  document.querySelectorAll('[data-name]').forEach(n=>n.textContent=author);
- document.querySelectorAll('[data-initials]').forEach(n=>n.textContent=author.split(/\s+/).slice(0,2).map(x=>x[0]).join('').toUpperCase());
+ const initials=author.trim().split(/\s+/).slice(0,2).map(x=>x[0]).join('').toUpperCase();
+ document.querySelectorAll('[data-initials]').forEach(n=>{
+  if(avatar&&n.classList.contains('stamp')){
+   if(n.firstElementChild?.getAttribute('src')===avatar)return;
+   const photo=new Image();photo.alt='';photo.onerror=()=>{n.textContent=initials};
+   photo.src=avatar;n.replaceChildren(photo);
+  }else n.textContent=initials;
+ });
  document.querySelectorAll('[data-bio]').forEach(n=>n.textContent=bio);
  $('profileLinks').replaceChildren(...links.map(href=>{
   const a=document.createElement('a');a.href=href;a.textContent=new URL(href).hostname.replace(/^www[.]/,'')+' ↗';a.title=href;return a

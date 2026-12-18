@@ -151,19 +151,100 @@ async function publish(){
 $('export').onclick=publish;
 async function preview(){
  try{
-  const p=prepared();const r=await api('/api/preview',{...p,author:data.author,bio:data.bio,links:data.links});
+  const p=prepared();const r=await api('/api/preview',{...p,author:data.author,avatar:data.avatar,bio:data.bio,links:data.links});
   $('preview').srcdoc=await r.text();$('viewer').hidden=false;$('workspace').hidden=true;$('write').classList.remove('on');$('view').classList.add('on');
  }catch(e){trouble(e)}
 }
 $('view').onclick=preview;$('write').onclick=write;
 $('phone').onclick=()=>{$('phone').textContent=$('preview').classList.toggle('phone')?'Full width':'Phone width'};
 $('showRail').onclick=()=>{write();$('rail').classList.toggle('open')};$('add').onclick=create;
-$('profile').onclick=()=>modal('Author profile','<p>For your byline, header and About page.</p><label><span class="cap">Name or alias</span><input id="author" maxlength="60" value="'+esc(data.author)+'"></label><label><span class="cap">Bio</span><textarea rows="4" id="bio" maxlength="360">'+esc(data.bio)+'</textarea></label><label><span class="cap">Profile links · one HTTPS URL per line</span><textarea rows="3" id="links" placeholder="https://github.com/hyvvs">'+esc((data.links||[]).join('\n'))+'</textarea></label>',[['Save profile',()=>{
- const author=$('author').value.trim(),bio=$('bio').value.trim();if(!author){toast('Add a name or alias');return false}
- const links=$('links').value.split('\n').map(s=>s.trim()).filter(Boolean);
- if(links.length>6||links.some(s=>{try{const u=new URL(s);return u.protocol!=='https:'||u.username||u.password||u.href.length>1000}catch{return true}})){toast('Use up to six HTTPS links, one per line.');return false}
- mutate({kind:'profile',author,bio,links}).then(()=>{data.links=links;data.author=author;data.bio=bio;toast('Profile saved.');$('rail').classList.remove('open')}).catch(trouble)
-}]]);
+// Make a small, square copy in the browser. The original, including camera metadata, stays on this device.
+async function preparePortrait(file){
+ if(!/^image\/(png|jpeg|webp|gif|avif)$/i.test(file.type)||file.size>15000000)throw Error('Choose a JPEG, PNG, GIF, AVIF or WebP under 15 MB.');
+ const url=URL.createObjectURL(file);
+ try{
+  const img=new Image();img.src=url;await img.decode();
+  const w=img.naturalWidth,h=img.naturalHeight,edge=Math.min(w,h);
+  if(!edge)throw Error('Choose another image.');
+  const canvas=document.createElement('canvas');
+  canvas.width=canvas.height=Math.min(edge,512);
+  const ctx=canvas.getContext('2d');
+  ctx.imageSmoothingQuality='high';
+  ctx.drawImage(img,(w-edge)/2,(h-edge)/2,edge,edge,0,0,canvas.width,canvas.height);
+  const blob=await new Promise(resolve=>canvas.toBlob(resolve,'image/webp',.92));
+  if(!blob)throw Error('The photo could not be prepared.');
+  return blob
+ }finally{URL.revokeObjectURL(url)}
+}
+async function uploadMedia(body,mime){
+ const r=await fetch('/api/upload',{method:'POST',redirect:'error',headers:{...headers,'Content-Type':mime},body});
+ if(!r.ok)throw Error('Upload failed. Check your connection and sign-in.');
+ return (await r.json()).path
+}
+$('profile').onclick=()=>{
+ if(saving||uploading)return;
+ let avatar=data.avatar||'',pending=null,thumbnail='',processing=false;
+ modal('Author profile',
+  '<div class="portraitRow"><span id="portrait" aria-hidden="true"></span><div><button id="choosePhoto" class="border"></button> <button id="clearPhoto" class="textbtn">Remove</button></div></div>'+
+  '<input type="file" id="photoFile" accept="image/png,image/jpeg,image/gif,image/avif,image/webp" hidden>'+
+  '<label><span class="cap">Name or alias</span><input id="author" maxlength="60" value="'+esc(data.author)+'"></label>'+
+  '<label><span class="cap">Bio</span><textarea rows="4" id="bio" maxlength="360">'+esc(data.bio)+'</textarea></label>'+
+  '<label><span class="cap">Profile links · one HTTPS URL per line</span><textarea rows="3" id="links" placeholder="https://github.com/hyvvs">'+esc((data.links||[]).join('\n'))+'</textarea></label>'+
+  '<p>'+(local?'Saved to this checkout.':data.github?.enabled?'Saving publishes this profile and photo to GitHub and Pages.':'This profile and photo will be public when publishing is enabled.')+'</p>'+
+  '<p id="photoError" role="alert" class="warn"></p>',[['Save profile',()=>{saveProfile();return false}]]);
+ const dialog=$('modal'),picker=$('photoFile'),portrait=$('portrait'),name=$('author'),button=$('buttons').firstElementChild;
+ const message=$('photoError'),choose=$('choosePhoto'),remove=$('clearPhoto');
+ function release(){if(thumbnail)URL.revokeObjectURL(thumbnail);thumbnail=''}
+ dialog.addEventListener('close',release,{once:true});
+ function draw(){
+  const url=thumbnail||(avatar&&photo(avatar));
+  choose.textContent=url?'Change photo':'Upload photo';remove.hidden=!url;
+  if(url){const img=new Image();img.alt='';img.src=url;portrait.replaceChildren(img)}
+  else portrait.textContent=name.value.trim().split(/\s+/).slice(0,2).map(s=>s[0]).join('').toUpperCase()||'–'
+ }
+ function busy(on){
+  processing=on;button.disabled=choose.disabled=remove.disabled=on;
+ }
+ name.oninput=()=>{if(!avatar&&!thumbnail)draw()};
+ choose.onclick=()=>{picker.value='';picker.click()};
+ remove.onclick=()=>{release();pending=null;avatar='';message.textContent='';draw()};
+ picker.onchange=async()=>{
+  const file=picker.files[0];if(!file)return;
+  message.textContent='';busy(true);
+  try{
+   const blob=await preparePortrait(file);
+   if(!dialog.open||!portrait.isConnected)return;
+   release();pending=blob;thumbnail=URL.createObjectURL(blob);draw()
+  }catch(e){message.textContent=e.message}
+  finally{busy(false)}
+ };
+ async function saveProfile(){
+  if(processing||saving)return;
+  const author=name.value.trim(),bio=$('bio').value.trim(),links=$('links').value.split('\n').map(s=>s.trim()).filter(Boolean);
+  if(!author){message.textContent='Add a name or alias.';return}
+  if(links.length>6||links.some(s=>{try{const u=new URL(s);return u.protocol!=='https:'||u.username||u.password||u.href.length>1000}catch{return true}})){
+   message.textContent='Use up to six HTTPS links, one per line.';return
+  }
+  message.textContent='';busy(true);saving=true;button.textContent='Saving…';
+  const keepOpen=e=>e.preventDefault();
+  dialog.addEventListener('cancel',keepOpen);$('close').disabled=true;$('msg').inert=true;
+  try{
+   if(pending){avatar=await uploadMedia(pending,pending.type);pending=null}
+   const delivery=await mutate({kind:'profile',author,avatar,bio,links});
+   Object.assign(data,{author,avatar,bio,links});
+   $('rail').classList.remove('open');
+   if(!delivery?.error){
+    dialog.close();
+    toast(delivery?.changed?'Profile pushed to GitHub. Check Pages in GitHub status.':'Profile saved.')
+   }
+  }catch(e){message.textContent=e.message}
+  finally{
+   dialog.removeEventListener('cancel',keepOpen);$('close').disabled=false;$('msg').inert=false;
+   saving=false;busy(false);button.textContent='Save profile'
+  }
+ }
+ draw()
+};
 $('erase').onclick=()=>modal('Delete this post?','<p>'+esc(post.name)+'</p><p>This removes the saved entry as well as any unsaved changes.</p>',[['Cancel',()=>{}],['Delete',()=>mutate({kind:'remove',slug:post.original}).then(()=>boot()).catch(trouble)]]);
 function markdown(p){
  const m={title:p.name,date:p.date,slug:p.slug||autoSlug(p),collection:labels[p.g],draft:p.draft,summary:p.dek,note:p.note,image:p.image,credit:p.credit,alt:p.alt,source:p.source,repo:p.repo,demo:p.demo,interactive:p.wave?'wave':''};
@@ -172,7 +253,8 @@ function markdown(p){
 $('md').onclick=()=>download((post.slug||autoSlug(post))+'.md',markdown(post),'text/markdown');
 async function backup(includeDrafts){
  const files={},utf=fflate.strToU8;
- files['content/profile.json']=utf(JSON.stringify({author:data.author,bio:data.bio,links:data.links},null,2));
+ files['content/profile.json']=utf(JSON.stringify({author:data.author,bio:data.bio,links:data.links,avatar:data.avatar||undefined},null,2));
+ if(data.avatar)files['content/'+data.avatar]=new Uint8Array(await (await api('/'+data.avatar)).arrayBuffer());
  const rows=data.entries.filter(p=>includeDrafts||(!p.draft&&p.date<=today()));
  for(const p of rows){
   files[(p.draft?'.private/drafts/':'content/posts/')+p.slug+'.md']=utf(markdown(p));
@@ -233,6 +315,7 @@ $('restore').onchange=async()=>{
   }});
   const entries=Object.keys(zip).filter(k=>/^(content\/posts|\.private\/drafts)\/[a-z0-9-]+\.md$/.test(k)).map(k=>parse(fflate.strFromU8(zip[k])));
   const profile=zip['content/profile.json']?JSON.parse(fflate.strFromU8(zip['content/profile.json'])):null;
+  if(profile?.avatar&&(!/^images\/[a-zA-Z0-9._-]+\.(png|jpe?g|gif|webp|avif)$/i.test(profile.avatar)||!zip['content/'+profile.avatar]))throw Error('Invalid or missing profile photo in backup.');
   const loose=Object.keys(zip).filter(k=>/^\.private\/images\/[a-zA-Z0-9._-]+\.(png|jpe?g|gif|webp|avif)$/i.test(k)&&!entries.some(p=>p.image===k.slice(9)||p.body.includes(k.slice(9))));
   if(!entries.length&&!profile&&!loose.length)throw Error('No After Hours posts or profile found.');
   const mediaChoice=loose.length?'<label><input id="restoreMedia" type="checkbox" style="width:auto"> Restore '+loose.length+' unused image'+(loose.length===1?'':'s')+'</label>':'';
@@ -244,24 +327,21 @@ $('restore').onchange=async()=>{
    const withMedia=$('restoreMedia')?.checked;
    (async()=>{
     const uploaded=new Map();
+    const restoreImage=async name=>{
+     if(uploaded.has(name))return uploaded.get(name);
+     const mime='image/'+name.split('.').pop().toLowerCase().replace(/^jpg$/,'jpeg');
+     const path=await uploadMedia(zip['content/'+name]||zip['.private/'+name],mime);
+     uploaded.set(name,path);return path
+    };
     for(const p of fresh){
      for(const name of new Set((p.image+' '+p.body).match(/images\/[a-zA-Z0-9._-]+\.(?:png|jpe?g|gif|webp|avif)/gi)||[])){
       const buffer=zip['content/'+name]||zip['.private/'+name];if(!buffer)continue;
-      if(uploaded.has(name)){
-       const path=uploaded.get(name);if(p.image===name)p.image=path;p.body=p.body.replaceAll(name,path);continue
-      }
-      const mime='image/'+name.split('.').pop().toLowerCase().replace(/^jpg$/,'jpeg');
-      const resp=await fetch('/api/upload',{method:'POST',headers:{...headers,'Content-Type':mime},body:buffer});if(!resp.ok)throw Error('Image failed');
-      const {path}=await resp.json();uploaded.set(name,path);if(p.image===name)p.image=path;p.body=p.body.replaceAll(name,path)
+      const path=await restoreImage(name);if(p.image===name)p.image=path;p.body=p.body.replaceAll(name,path)
      }
      await mutate({kind:'save',post:p})
     }
-    if(withMedia)for(const name of loose){
-     const mime='image/'+name.split('.').pop().toLowerCase().replace(/^jpg$/,'jpeg');
-     const r=await fetch('/api/upload',{method:'POST',headers:{...headers,'Content-Type':mime},body:zip[name]});
-     if(!r.ok)throw Error('Image failed to import.')
-    }
-    if(withProfile)await mutate({kind:'profile',author:profile.author,bio:profile.bio,links:profile.links||[]});
+    if(withMedia)for(const name of loose)await restoreImage(name);
+    if(withProfile)await mutate({kind:'profile',author:profile.author,bio:profile.bio,links:profile.links||[],avatar:profile.avatar?await restoreImage(profile.avatar):''});
     await boot();toast('Imported '+fresh.length+' drafts'+(withProfile?' and profile':''))
    })().catch(trouble)
   }],['Cancel',()=>{}]])
@@ -276,6 +356,7 @@ async function browseMedia(cursor=''){
  const show=()=>{
   const item=entries[at],url='/'+item.path;
   const uses=data.entries.filter(p=>p.media?.includes(item.path)).map(p=>p.name);
+  if(data.avatar===item.path)uses.unshift('Author profile');
   const next=()=>{if(at+1<entries.length){at++;show()}else if(page.next)browseMedia(page.next).catch(trouble);else browseMedia().catch(trouble);return false};
   modal('Uploaded images','<img style="width:100%;height:34vh;object-fit:contain" alt="Image preview" src="'+esc(url)+'"><p><a download href="'+esc(url)+'">Download</a> · '+Math.ceil(item.size/1024)+' KB</p><p>'+esc(uses.length?'In '+uses.join(', '):'No saved post uses this file.')+'</p>',[
    ['Use as cover',()=>{post.image=item.path;post.wave=false;post.alt=post.credit=post.source='';$('alt').value=$('credit').value='';thumb();write();change()}],
@@ -358,7 +439,7 @@ function cloudDialog(){
   modal('Automatic publishing',warning+commit+'<p id="deployment">Pages · Checking deployment…</p><p>Published posts and your profile sync to <a href="https://github.com/hyvvs/blog" target="_blank" rel="noopener">hyvvs/blog</a>. Moving a post to Draft or deleting it removes it from the next build. Git history remains public.</p><p><a href="https://github.com/hyvvs/blog/actions/workflows/pages.yml" target="_blank" rel="noopener">Check Pages builds</a> · <a href="'+esc(data.site||'https://hyvvs.github.io/blog/')+'" target="_blank" rel="noopener">Public website</a></p>',[[g.error?'Retry sync':'Sync now',()=>githubAction('retry')],['Pause',()=>githubAction('pause')],remove]);
   showDeployment();
  }else if(g.slug){
-  modal('Finish GitHub setup',warning+'<ol><li>'+install+' under hyvvs. Choose <b>Only select repositories</b> and select <b>hyvvs/blog</b>.</li><li>In '+pages+', set Source to <b>GitHub Actions</b>.</li><li>Enable automatic publishing below.</li></ol><p>'+ (live.length?'Your profile and these entries will become public on GitHub immediately.':'No published entries yet. Your first publication will include your profile.')+'</p><ul>'+live.map(p=>'<li>'+esc(p.name)+'</li>').join('')+'</ul><p>Drafts and examples are excluded. Future entries need a sync when due.</p>',[['Enable automatic publishing',()=>githubAction('enable')],remove])
+  modal('Finish GitHub setup',warning+'<ol><li>'+install+' under hyvvs. Choose <b>Only select repositories</b> and select <b>hyvvs/blog</b>.</li><li>In '+pages+', set Source to <b>GitHub Actions</b>.</li><li>Enable automatic publishing below.</li></ol><p>'+ (live.length?'Your profile and these entries will become public on GitHub immediately.':'Your saved profile will sync. No published entries yet.')+'</p><ul>'+live.map(p=>'<li>'+esc(p.name)+'</li>').join('')+'</ul><p>Drafts and examples are excluded. Future entries need a sync when due.</p>',[['Enable automatic publishing',()=>githubAction('enable')],remove])
  }else{
   modal('Connect GitHub','<p>Publish entries and their images to <b>hyvvs/blog</b> on main. Each push starts a GitHub Pages build. Drafts and examples stay private.</p><p>First create a private GitHub App on your <b>hyvvs</b> account. It needs read and write access to repository contents. You’ll return here to choose the repository and turn on publishing.</p>',[['Continue to GitHub',()=>{if(dirty){toast('Save your current post first.');return}githubAction('register')}],['Later',()=>{}]])
  }

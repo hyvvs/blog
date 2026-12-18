@@ -124,6 +124,57 @@ function gitMock(){
  }
  return {api,remote,updates,blobs}
 }
+test('Author profile photo appears in private examples, previews and static pages, with a circular initials fallback',async t=>{
+ const {db,dir}=temporary(t),avatar='images/me.webp',image=Buffer.from('portrait');
+ const save=photo=>db.write(db.read(),{kind:'profile',revision:db.read().revision,author:'Hayden V',bio:'',avatar:photo,links:[]});
+ db.put(avatar,image);
+ assert.equal((await lib.handle(request(avatar),db,false)).status,404);
+ for(const invalid of ['https://unrelated.test/a.jpg','../images/private.jpg','images/x.svg','/samples/one-turn.jpg',42]){
+  assert.throws(()=>save(invalid),/uploaded profile photo/);
+ }
+ assert.throws(()=>save('images/missing.webp'),/Missing profile photo/);
+ save(avatar);
+ assert.deepEqual(fs.readFileSync(path.join(dir,'content',avatar)),image);
+ const profile=lib.fromFiles(db.read());
+ assert.equal(profile.author,'Hayden V');assert.equal(profile.avatar,avatar);
+ assert.deepEqual([...lib.publicImages(profile)],[avatar]);
+ const homepage=lib.page(lib.transform(profile,'/blog/'),'','https://journal.test/blog/');
+ assert.match(homepage,/Hayden V/);assert.match(homepage,/\/blog\/images\/me.webp/);
+ const demo=await (await lib.handle(request('?examples=1'),db,true)).text();
+ const preview=await (await lib.handle(request('api/preview',{...sample,author:'Hayden V',avatar}),db,true)).text();
+ for(const html of [demo,preview]){
+  assert.ok(html.includes('"avatar":"/images/me.webp"'));
+  assert.ok(html.includes('"author":"Hayden V"'));
+  assert.equal((html.match(/class="stamp"/g)||[]).length,2)
+ }
+ save('');
+ assert.equal((await lib.handle(request(avatar),db,false)).status,404);
+ assert.equal(lib.transform(lib.fromFiles(db.read()),'/blog/').avatar,'');
+});
+test('Saving a profile can publish before the first post, with safe avatar replacement and removal',async()=>{
+ const git=gitMock(),storage={get:name=>Buffer.from(name)};
+ const files={author:'hyvvs',bio:'',revision:'new',posts:{secret:lib.writePost({...sample,slug:'secret'})}};
+ const send=owned=>lib.publishTree(files,storage,owned,git.api,()=>{});
+ assert.equal((await send({})).changed,false);
+ const save=avatar=>lib.applyAction(files,{kind:'profile',revision:files.revision,author:'Hayden V',avatar,links:[]});
+ save('images/first.jpg');
+ const first=await send({});
+ assert.deepEqual([...git.remote.keys()].sort(),['README.md','content/.studio-published','content/images/first.jpg','content/profile.json']);
+ const profile=()=>JSON.parse(git.blobs.get(git.remote.get('content/profile.json')).toString());
+ assert.equal(profile().author,'Hayden V');assert.equal(profile().avatar,'images/first.jpg');
+ save('images/second.webp');
+ const second=await send(first.owned);
+ assert.ok(!git.remote.has('content/images/first.jpg'));assert.ok(git.remote.has('content/images/second.webp'));
+ assert.equal((await send(second.owned)).changed,false);
+ files.posts['a-note']=lib.writePost({...sample,draft:false,image:'images/second.webp'});
+ save('');
+ const shared=await send(second.owned);
+ assert.ok(git.remote.has('content/images/second.webp'));
+ assert.equal(profile().avatar,undefined);
+ delete files.posts['a-note'];await send(shared.owned);
+ assert.ok(!git.remote.has('content/images/second.webp'));
+ assert.ok(!git.remote.has('content/posts/secret.md'));
+});
 test('Only public entries and referenced media are sent in one update. Git edits survive.',async()=>{
  const git=gitMock(),p={...sample,draft:false,body:'![Photo](images/inner.jpg)'};
  const files={author:'A',bio:'',posts:{[p.slug]:lib.writePost(p),secret:lib.writePost({...p,slug:'secret',draft:true,body:'hidden text'}),future:lib.writePost({...p,slug:'future',date:'2099-12-31',body:'future text'})}};

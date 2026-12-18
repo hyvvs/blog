@@ -6,7 +6,7 @@ A personal technical journal and portfolio for **hyvvs**. Projects, Writing, Stu
 
 Open your private Studio bookmark at `/studio/` on the protected Cloudflare Worker. Sign in with the approved Cloudflare account. The application allows one verified email through the Cloudflare identity provider for 24 hours. On a phone, **Posts +** opens the sidebar.
 
-1. Choose **Author profile** and enter the public byline, bio and up to six HTTPS links. After publishing, profile edits also sync.
+1. Choose **Author profile** and enter the public byline, bio and up to six HTTPS links. Use **Upload photo** to preview a circular portrait. **Change photo** replaces it and **Remove** restores initials. The browser sends a square copy up to 512 pixels wide when you save. The byline and About view share that photo. The site wordmark remains hyvvs. With automatic publishing enabled, **Save profile** commits the profile and photo even before your first article.
 2. Choose **+ New**, a collection and a date. Write Markdown. Add a lead image or use **+ Image** for inline figures. Set the permanent link, image description, margin note and project links before the first save.
 3. **Save draft** keeps the entry in private storage. Save before closing the tab. **Preview** and **Phone width** show the article in the reader.
 4. Choose **Published** and **Publish**. Studio saves to R2, sends published Markdown and referenced uploads to GitHub and starts the Pages workflow. Check **GitHub status**. A commit means GitHub accepted the files. **Live on Pages** means the deployed revision matches. Reopen the status to refresh or use **Check Pages builds** to inspect the workflow.
@@ -18,7 +18,7 @@ A future date keeps an entry off GitHub until **Sync now** or another publicatio
 
 1. Under **Connect GitHub → Continue to GitHub**, create the private App as **hyvvs**. The manifest uses the protected origin for the homepage, `/studio/` for return and callback, and `/studio/?github=install` for setup. Webhooks are disabled. The only requested repository permission is Contents read and write, in addition to GitHub's automatic metadata access.
 2. Follow **Install the app**. Choose **Only select repositories → hyvvs/blog**. Leave [Pages](https://github.com/hyvvs/blog/settings/pages) set to GitHub Actions.
-3. Return to Studio. Review the list of public entries and select **Enable automatic publishing**. A blank journal authenticates and compares the repository without committing any article. The account and repository selection are checked. Server-side installation tokens are short-lived and scoped to this repository.
+3. Return to Studio. Review the list of public entries and select **Enable automatic publishing**. An untouched journal authenticates and compares the repository without committing. A saved profile will sync even without articles. The account and repository selection are checked. Server-side installation tokens are short-lived and scoped to this repository.
 
 If GitHub is unavailable, the private save survives. Use **Retry sync**. If the build fails, fix the problem shown in [Actions](https://github.com/hyvvs/blog/actions/workflows/pages.yml) and update the post or rerun the workflow. A failed build never advances Pages. If an owned file changed elsewhere, reconcile the Git and Studio versions before retrying. Studio refuses conflicting writes, keeps unrelated files and never force-pushes. Git-only articles are independent of the Studio library.
 
@@ -26,7 +26,7 @@ If GitHub is unavailable, the private save survives. Use **Retry sync**. If the 
 
 ## Backup, restore and recovery
 
-- Save pending edits. **Markdown & backups → Uploaded images** lets you review, download and reuse uploads. **Private backup** contains saved posts, drafts, the profile, linked uploads and unused hosted uploads. Keep the ZIP encrypted outside this public repository. Remote HTTPS images are links. **Published ZIP** contains only the profile, due published posts and the local images they display.
+- Save pending edits. **Markdown & backups → Uploaded images** lets you review, download and reuse uploads. **Private backup** contains saved posts, drafts, the profile, the profile photo, linked uploads and unused hosted uploads. Keep the ZIP encrypted outside this public repository. Remote HTTPS images are links. **Published ZIP** contains only the profile, due published posts and the local images they display.
 - **Import Markdown, ZIP or editor JSON** accepts a single Markdown file, a Studio ZIP or an earlier editor backup. ZIP imports skip existing slugs. Review the count and choose whether to include the profile and unused uploads. Profile changes can sync immediately. Entries arrive as drafts. Check the images and links before republishing. Import into a paused or clean Studio during disaster recovery. Compare existing GitHub content before resuming.
 - Uploads are limited to 15 MB each. ZIP imports allow 250 MB compressed, 300 MB expanded and 16 MB per file. Keep a second private copy of larger libraries. A ZIP excludes credentials, hosting configuration, Git sync state and the separate sample set. Preserve those assets separately. Keep the old source and storage until a validated restore and explicit retirement approval.
 - For a full recovery preserve a private snapshot of the R2 bucket, including the Git sync ownership ledger, and the same Worker configuration. If access to the wrapping secret is lost, revoke the old App in GitHub, disconnect and register a new one. Do not copy identity or App records between accounts. Never share keys in chat, frontend code or Git.
@@ -34,7 +34,7 @@ If GitHub is unavailable, the private save survives. Use **Retry sync**. If the 
 
 ## Infrastructure and deployment
 
-The [public website](https://hyvvs.github.io/blog/) is a static GitHub Pages project. Only `_site/` is deployed by `.github/workflows/pages.yml` after tests and a successful build on main. The public site exposes `posts/<slug>/`, collection routes, the archive, [RSS](https://hyvvs.github.io/blog/feed.xml), the [sitemap](https://hyvvs.github.io/blog/sitemap.xml) and a build SHA in `deployment.json`. A first empty deployment requires the one-time repository variable `PUBLISH_EMPTY_SITE=true`. Remove it after the run. Studio writes `content/.studio-published` on first publication so the last article can be withdrawn.
+The [public website](https://hyvvs.github.io/blog/) is a static GitHub Pages project. Only `_site/` is deployed by `.github/workflows/pages.yml` after tests and a successful build on main. The public site exposes `posts/<slug>/`, collection routes, the archive, [RSS](https://hyvvs.github.io/blog/feed.xml), the [sitemap](https://hyvvs.github.io/blog/sitemap.xml) and a build SHA in `deployment.json`. A first empty deployment requires the one-time repository variable `PUBLISH_EMPTY_SITE=true`. Remove it after the run. Studio writes `content/.studio-published` on first article or profile publication so the last article can be withdrawn.
 
 The private editor, API, preview and examples share one Cloudflare Worker. The protected address is kept in the owner's bookmarks and Cloudflare dashboard. No publishing or editing step requires a local machine or an AI service.
 
@@ -75,7 +75,7 @@ npm run dev
 
 Open [the journal](http://127.0.0.1:5173/) or [Studio](http://127.0.0.1:5173/studio/). Studio is a local authoring tool. Keep the development server on your own computer. Serve only the built directory on the public web.
 
-1. Choose **Author profile** and set a name or alias, bio and up to six optional HTTPS links.
+1. Choose **Author profile** and set a name or alias, optional photo, bio and up to six HTTPS links.
 2. Choose **New**, pick a collection and write Markdown. Adding an image, summary, margin note or project links is optional. Use **Preview** to check desktop and phone layouts.
 3. Choose **Save draft**. A draft stays under `.private/drafts/`. Choose **Published** and save to write a Markdown file under `content/posts/`. Uploaded files used by that post are copied into `content/images/`. You can edit the same files in your code editor. Reload Studio after external changes. It rejects stale saves.
 4. In the local Studio choose **Publish to GitHub**, review the file list and select **Push to main**. This uses the Git credentials already configured on your computer. You can also use the terminal commands below. Review the content changes before pushing. This repository is public. Do not commit any private material, including scheduled or unpublished files. Changing back to Draft removes a post from the next build but cannot erase Git history. Remove unused public media explicitly.

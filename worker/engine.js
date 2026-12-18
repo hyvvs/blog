@@ -30,6 +30,11 @@ function pictureURL(path,base){
  return '';
 }
 function safeLink(s){return /^(https?:\/\/|mailto:|#|\/(?!\/)|\.\.?\/)/i.test(s)}
+function profilePhoto(value){
+ if(value==null||value==='')return '';
+ if(typeof value!=='string'||!imagePath.test(value))throw Error('Choose an uploaded profile photo.');
+ return value;
+}
 function profileLinks(list){
  if(list==null)return [];
  if(!Array.isArray(list)||list.length>6)throw Error('Use up to six profile links.');
@@ -64,6 +69,7 @@ function postImages(post){
 }
 function publicImages(library){
  const images=new Set(),today=todayUTC();
+ if(library.avatar)images.add(profilePhoto(library.avatar));
  for(const post of library.entries){
   if(post.draft||post.date>today)continue;
   for(const name of postImages(post))images.add(name);
@@ -88,7 +94,7 @@ function transform(data,base,opts={}){
    posts.push({name:p.name,slug:p.slug,label:groups[p.g],g:p.g,date:p.date,html,dek,excerpt,note:p.note,id,repo:/^https:\/\//.test(p.repo)?p.repo:'',demo:/^https:\/\//.test(p.demo)?p.demo:'',minutes:Math.max(1,Math.ceil(raw.split(/\s+/).length/220))});
  }
  posts.sort((a,b)=>b.date.localeCompare(a.date)||a.slug.localeCompare(b.slug));
- return {links:profileLinks(data.links),author:data.author||'hyvvs',bio:data.bio||(example?'I build small instruments and draw what I can’t see. These are my projects, reading notes and unfinished experiments.':''),posts,pics,example,editor:!!opts.editor,base};
+ return {avatar:data.avatar?base+profilePhoto(data.avatar):'',links:profileLinks(data.links),author:data.author||'hyvvs',bio:data.bio||(example?'I build small instruments and draw what I can’t see. These are my projects, reading notes and unfinished experiments.':''),posts,pics,example,editor:!!opts.editor,base};
 }
 function rss(d,root){
  const e=escapeText;
@@ -102,7 +108,7 @@ function page(d,route,root){
  const title=(tag?.name||'After Hours')+' / '+d.author;
  const pic=tag&&d.pics[tag.id];
  const head='<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><base href="'+e(d.base)+'"><title>'+e(title)+'</title><meta name="description" content="'+e(tag?.excerpt||d.bio||title)+'"><link rel="canonical" href="'+e(root+route)+'"><meta property="og:title" content="'+e(title)+'"><link rel="alternate" type="application/rss+xml" href="feed.xml"><link rel="stylesheet" href="assets/style.css"><link rel="icon" href="assets/mark.svg">';
- if(!d.posts.length)return head+'<main><header><span class="slash"></span><b>'+e(d.author)+'</b></header><h1 id="headline">After Hours</h1><p>'+e(d.bio||'Projects, writing, studies and experiments.')+'</p>'+(d.editor?'<a href="studio/">Open Studio</a>':'')+'</main></html>';
+ if(!d.posts.length)return head+'<main><header><span class="slash"></span><div class="inline">'+(d.avatar?'<span class="stamp"><img src="'+e(d.avatar)+'" alt=""></span>':'')+'<b>'+e(d.author)+'</b></div></header><h1 id="headline">After Hours</h1><p>'+e(d.bio||'Projects, writing, studies and experiments.')+'</p>'+(d.editor?'<a href="studio/">Open Studio</a>':'')+'</main></html>';
  const fallback=tag?'<h1>'+e(tag.name)+'</h1><p>'+e(tag.dek)+'</p>'+(pic?'<img style="max-width:100%" src="'+e(pic[0])+'" alt="'+e(pic[3])+'">':'')+tag.html:d.posts.map(p=>'<p><a href="posts/'+p.slug+'/">'+e(p.name)+'</a></p>').join('');
  const math=d.posts.some(p=>p.html.includes('$$')||p.html.includes('\\('))?'<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.22/dist/katex.min.css"><script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.22/dist/katex.min.js"></script><script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.22/dist/contrib/auto-render.min.js"></script>':'';
  return head+math+'<noscript><style>#root,#frame{display:none}</style><main><p><a href="./">Index</a></p>'+fallback+'</main></noscript>'+shell+'<script type="application/json" id="payload">'+serialize(d)+'</script><script defer src="assets/app.js"></script></html>';
