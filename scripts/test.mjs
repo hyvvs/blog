@@ -87,3 +87,11 @@ test('Local Git review excludes drafts and refuses stale approvals',async t=>{
  const next=await run({kind:'review'});await run({kind:'push',token:next.token});
  assert.equal(calls.at(-1),'push origin HEAD:refs/heads/main');
 });
+test('Profile links persist across edits and are validated before publication',t=>{
+ const {db}=temporary(t),old=db.read();
+ db.write(old,{kind:'profile',revision:old.revision,author:'Test',bio:'About',links:['https://github.com/hyvvs']});
+ const saved=db.read();
+ assert.deepEqual(lib.transform(lib.fromFiles(saved),'/').links,['https://github.com/hyvvs']);
+ assert.throws(()=>db.write(saved,{kind:'profile',revision:saved.revision,links:['file:///private']}),/HTTPS/);
+ assert.equal(db.read().revision,saved.revision);
+});

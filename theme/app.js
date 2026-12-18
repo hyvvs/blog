@@ -1,5 +1,5 @@
 const $=id=>document.getElementById(id), reduce=matchMedia('(prefers-reduced-motion:reduce)');
-const {author,bio,posts,pics,example,editor,base,preview,initial}=JSON.parse(document.getElementById('payload').textContent);
+const {author,bio,links,posts,pics,example,editor,base,preview,initial}=JSON.parse(document.getElementById('payload').textContent);
 const labels=['Projects','Writing','Studies','Lab'],num=i=>String(i).padStart(2,'0'),vis={};
 let active='',depth=0,angle=-.48,tilt=.43,mode=2,paused=reduce.matches,time=0,drag=null;
 
@@ -38,14 +38,30 @@ function setIdentity(){
  document.querySelectorAll('[data-name]').forEach(n=>n.textContent=author);
  document.querySelectorAll('[data-initials]').forEach(n=>n.textContent=author.split(/\s+/).slice(0,2).map(x=>x[0]).join('').toUpperCase());
  document.querySelectorAll('[data-bio]').forEach(n=>n.textContent=bio);
+ $('profileLinks').replaceChildren(...links.map(href=>{
+  const a=document.createElement('a');a.href=href;a.textContent=new URL(href).hostname.replace(/^www[.]/,'')+' ↗';a.title=href;return a
+ }));
  $('now').textContent='Most recently I wrote “'+posts[0].name+'”.';
  $('sample').hidden=!example;$('studio').hidden=!editor||preview;document.title=(depth===2?current.name:'After Hours')+' / '+author;
 }
 function makeLayer(id,p){
  if(id==='wave')return vis.wave;
- const div=document.createElement('div');div.className='layer'+(['absolute-zero','city-of-points','camera'].includes(p.slug)?' dark':'');
+ const div=document.createElement('div');div.className='layer';
  if(id==='none'){const quote=document.createElement('p');quote.className='extract';quote.textContent=p.excerpt||p.name;div.append(quote)}
- else{const im=new Image();im.onerror=()=>{div.className='layer';div.replaceChildren();let q=document.createElement('p');q.className='extract';q.textContent=p.excerpt||p.name;div.append(q)};im.src=pics[id][0];im.alt=pics[id][3];const screen=document.createElement('div');screen.className='ink';div.append(im,screen)}
+ else{const im=new Image();
+ im.onload=()=>{
+  // Measure only a small local thumbnail. Cross-origin images retain the default treatment.
+  if(new URL(im.src).origin!==location.origin)return;
+  try{
+   const tile=document.createElement('canvas');tile.width=tile.height=16;
+   const c=tile.getContext('2d');c.drawImage(im,0,0,16,16);
+   const px=c.getImageData(0,0,16,16).data;
+   let light=0;
+   for(let i=0;i<px.length;i+=4)light+=(px[i]*.2126+px[i+1]*.7152+px[i+2]*.0722)*px[i+3]/255;
+   div.classList.toggle('dark',light/256<67);
+  }catch{}
+ };
+ im.onerror=()=>{div.className='layer';div.replaceChildren();let q=document.createElement('p');q.className='extract';q.textContent=p.excerpt||p.name;div.append(q)};im.src=pics[id][0];im.alt=pics[id][3];const screen=document.createElement('div');screen.className='ink';div.append(im,screen)}
  return div;
 }
 function show(p,immediate=false){

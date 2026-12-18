@@ -129,16 +129,18 @@ async function publish(){
 $('export').onclick=publish;
 async function preview(){
  try{
-  const p=prepared();const r=await api('/api/preview',{...p,author:data.author,bio:data.bio});
+  const p=prepared();const r=await api('/api/preview',{...p,author:data.author,bio:data.bio,links:data.links});
   $('preview').srcdoc=await r.text();$('viewer').hidden=false;$('workspace').hidden=true;$('write').classList.remove('on');$('view').classList.add('on');
  }catch(e){trouble(e)}
 }
 $('view').onclick=preview;$('write').onclick=write;
 $('phone').onclick=()=>{$('phone').textContent=$('preview').classList.toggle('phone')?'Full width':'Phone width'};
 $('showRail').onclick=()=>{write();$('rail').classList.toggle('open')};$('add').onclick=create;
-$('profile').onclick=()=>modal('Author profile','<p>For your byline, header and About page.</p><label><span class="cap">Name or alias</span><input id="author" maxlength="60" value="'+esc(data.author)+'"></label><label><span class="cap">Bio</span><textarea rows="4" id="bio" maxlength="360">'+esc(data.bio)+'</textarea></label>',[['Save profile',()=>{
+$('profile').onclick=()=>modal('Author profile','<p>For your byline, header and About page.</p><label><span class="cap">Name or alias</span><input id="author" maxlength="60" value="'+esc(data.author)+'"></label><label><span class="cap">Bio</span><textarea rows="4" id="bio" maxlength="360">'+esc(data.bio)+'</textarea></label><label><span class="cap">Profile links · one HTTPS URL per line</span><textarea rows="3" id="links" placeholder="https://github.com/hyvvs">'+esc((data.links||[]).join('\n'))+'</textarea></label>',[['Save profile',()=>{
  const author=$('author').value.trim(),bio=$('bio').value.trim();if(!author){toast('Add a name or alias');return false}
- mutate({kind:'profile',author,bio}).then(()=>{data.author=author;data.bio=bio;toast('Profile saved.');$('rail').classList.remove('open')}).catch(trouble)
+ const links=$('links').value.split('\n').map(s=>s.trim()).filter(Boolean);
+ if(links.length>6||links.some(s=>{try{const u=new URL(s);return u.protocol!=='https:'||u.username||u.password||u.href.length>1000}catch{return true}})){toast('Use up to six HTTPS links, one per line.');return false}
+ mutate({kind:'profile',author,bio,links}).then(()=>{data.links=links;data.author=author;data.bio=bio;toast('Profile saved.');$('rail').classList.remove('open')}).catch(trouble)
 }]]);
 $('erase').onclick=()=>modal('Delete this post?','<p>'+esc(post.name)+'</p><p>This removes the saved entry as well as any unsaved changes.</p>',[['Cancel',()=>{}],['Delete',()=>mutate({kind:'remove',slug:post.original}).then(()=>boot()).catch(trouble)]]);
 function markdown(p){
@@ -148,7 +150,7 @@ function markdown(p){
 $('md').onclick=()=>download((post.slug||autoSlug(post))+'.md',markdown(post),'text/markdown');
 async function backup(includeDrafts){
  const files={},utf=fflate.strToU8;
- files['content/profile.json']=utf(JSON.stringify({author:data.author,bio:data.bio},null,2));
+ files['content/profile.json']=utf(JSON.stringify({author:data.author,bio:data.bio,links:data.links},null,2));
  const rows=data.entries.filter(p=>includeDrafts||(!p.draft&&p.date<=today()));
  for(const p of rows){
   files[(p.draft?'.private/drafts/':'content/posts/')+p.slug+'.md']=utf(markdown(p));

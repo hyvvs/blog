@@ -30,6 +30,16 @@ function pictureURL(path,base){
  return '';
 }
 function safeLink(s){return /^(https?:\/\/|mailto:|#|\/(?!\/)|\.\.?\/)/i.test(s)}
+function profileLinks(list){
+ if(list==null)return [];
+ if(!Array.isArray(list)||list.length>6)throw Error('Use up to six profile links.');
+ return [...new Set(list.map(s=>{
+   let u;
+   try{u=new URL(s)}catch{}
+   if(!u||u.protocol!=='https:'||u.username||u.password||u.href.length>1000)throw Error('Use a full HTTPS URL for each profile link.');
+   return u.href
+ }))];
+}
 function renderMarkdown(raw,base){
  const r=new parser.Renderer();
  r.html=({text})=>escapeText(text);
@@ -61,7 +71,7 @@ function transform(data,base,opts={}){
    posts.push({name:p.name,slug:p.slug,label:groups[p.g],g:p.g,date:p.date,html,dek,excerpt,note:p.note,id,repo:/^https:\/\//.test(p.repo)?p.repo:'',demo:/^https:\/\//.test(p.demo)?p.demo:'',minutes:Math.max(1,Math.ceil(raw.split(/\s+/).length/220))});
  }
  posts.sort((a,b)=>b.date.localeCompare(a.date)||a.slug.localeCompare(b.slug));
- return {author:data.author||'hyvvs',bio:data.bio||(example?'I build small instruments and draw what I can’t see. These are my projects, reading notes and unfinished experiments.':''),posts,pics,example,editor:!!opts.editor,base};
+ return {links:profileLinks(data.links),author:data.author||'hyvvs',bio:data.bio||(example?'I build small instruments and draw what I can’t see. These are my projects, reading notes and unfinished experiments.':''),posts,pics,example,editor:!!opts.editor,base};
 }
 function rss(d,root){
  const e=escapeText;

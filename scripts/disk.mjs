@@ -25,7 +25,7 @@ export function disk(engine,dir=root){
   const before=read();
   if(before.revision!==old.revision)throw Error('File changed. Refresh first.');
   const next=engine.applyAction(old,action);
-  if(action.kind==='profile')write(path.join(base,'profile.json'),JSON.stringify({author:next.author,bio:next.bio},null,2)+'\n');
+  if(action.kind==='profile')write(path.join(base,'profile.json'),JSON.stringify({author:next.author,bio:next.bio,links:next.links},null,2)+'\n');
   else{
    const key=action.post?.slug||action.slug;
    if(action.kind==='save'){

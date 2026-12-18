@@ -14,7 +14,7 @@ npm run dev
 
 Open [the journal](http://127.0.0.1:5173/) or [Studio](http://127.0.0.1:5173/studio/). Studio is a local authoring tool. Keep the development server on your own computer. Serve only the built directory on the public web.
 
-1. Choose **Author profile** and set a name or alias and bio.
+1. Choose **Author profile** and set a name or alias, bio and up to six optional HTTPS links.
 2. Choose **New**, pick a collection and write Markdown. Adding an image, summary, margin note or project links is optional. Use **Preview** to check desktop and phone layouts.
 3. Choose **Save post**. A draft stays under `.private/drafts/`. Choose **Published** and save to write a Markdown file under `content/posts/`. Uploaded files used by that post are copied into `content/images/`. You can edit the same files in your code editor. Reload Studio after external changes. It rejects stale saves.
 4. In the local Studio choose **Publish to GitHub**, review the file list and select **Push to main**. This uses the Git credentials already configured on your computer. You can also use the terminal commands below. Review the content changes before pushing. This repository is public. Do not commit any private material, including scheduled or unpublished files. Changing back to Draft removes a post from the next build but cannot erase Git history. Remove unused public media explicitly.

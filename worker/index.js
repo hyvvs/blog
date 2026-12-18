@@ -12,12 +12,12 @@ function validateEntry(p){
  if(p.body.length>750000)throw Error('This post is too large. Upload images separately.');
 }
 function fromFiles(files){
- return {author:files.author,bio:files.bio,revision:files.revision,entries:Object.entries(files.posts).map(([name,value])=>parsePost(value,name+'.md')).sort((a,b)=>b.date.localeCompare(a.date))};
+ return {author:files.author,links:profileLinks(files.links),bio:files.bio,revision:files.revision,entries:Object.entries(files.posts).map(([name,value])=>parsePost(value,name+'.md')).sort((a,b)=>b.date.localeCompare(a.date))};
 }
 function applyAction(files,action){
  if(action.revision!==files.revision)throw Error('Your library changed. Back up your draft and reload before saving.');
  if(action.kind==='profile'){
-   files.author=String(action.author||'').trim().slice(0,60)||'hyvvs';files.bio=String(action.bio||'').trim().slice(0,360);
+   files.links=profileLinks(action.links);files.author=String(action.author||'').trim().slice(0,60)||'hyvvs';files.bio=String(action.bio||'').trim().slice(0,360);
  }else if(action.kind==='remove'){
    if(!safeSlug.test(action.slug)||!Object.hasOwn(files.posts,action.slug))throw Error('Post not found.');
    delete files.posts[action.slug];
@@ -79,7 +79,7 @@ async function handle(request,storage,authorized,local=false){
   }
   if(path==='api/preview'){
    const post=await request.json();validateEntry(post);post.draft=false;
-   const d=transform({author:post.author,bio:post.bio,entries:[post]},'/',{preview:true});d.preview=true;d.initial=post.slug;
+   const d=transform({author:post.author,links:post.links,bio:post.bio,entries:[post]},'/',{preview:true});d.preview=true;d.initial=post.slug;
    return result(page(d,'posts/'+post.slug+'/',u.origin+'/'),'text/html; charset=utf-8')
   }
   return result('Not found','text/plain',404);
