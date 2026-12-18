@@ -51,7 +51,7 @@ function storeFor(bucket){
 function isPublicImage(data,path){
  return data.entries.some(p=>!p.draft&&p.date<=todayUTC()&&(p.image===path||p.body.includes(']('+path+')')));
 }
-async function handle(request,storage,authorized,local=false){
+async function handle(request,storage,authorized,local=false,github=null){
  const u=new URL(request.url),path=u.pathname.slice(1);
  if(path.startsWith('assets/')||path.startsWith('samples/')){
   if(!Object.hasOwn(resources,path)||(!authorized&&path.startsWith('samples/')))return result('Not found','text/plain',404);
@@ -62,9 +62,10 @@ async function handle(request,storage,authorized,local=false){
   if(path==='studio')return Response.redirect(u.origin+'/studio/',302);
   if(path==='studio/')return result(studio,'text/html; charset=utf-8');
   if(path==='api/library'&&request.method==='GET'){
-   const files=await storage.read();return dataResponse({...fromFiles(files),examples:examples,local});
+   const files=await storage.read();return dataResponse({...fromFiles(files),examples:examples,local,github:github?await github.status():null});
   }
   if(request.method!=='POST'||request.headers.get('Origin')!==u.origin||request.headers.get('X-After-Hours')!=='studio')return result('Not allowed','text/plain',403);
+  if(path==='api/github'&&github)return dataResponse(await github.action(await request.json(),u.origin));
   if(path==='api/upload'){
    const ext={'image/jpeg':'jpg','image/png':'png','image/gif':'gif','image/avif':'avif','image/webp':'webp'}[request.headers.get('Content-Type')];
    if(!ext)return result('Unsupported image','text/plain',400);
@@ -75,7 +76,14 @@ async function handle(request,storage,authorized,local=false){
   }
   if(path==='api/library'){
    const action=await request.json();const old=await storage.read();
-   const revision=await storage.write(old,action);return dataResponse({revision})
+   const wasLive=Object.hasOwn(old.posts,action.slug||action.post?.slug)&&!parsePost(old.posts[action.slug||action.post?.slug],'old.md').draft;
+   const shouldPush=github&&(action.kind==='profile'||wasLive||action.post?.draft===false);
+   const revision=await storage.write(old,action);
+   let delivery=null;
+   if(shouldPush){
+    try{delivery=await github.sync()}catch(err){delivery={error:err.message}}
+   }
+   return dataResponse({revision,delivery})
   }
   if(path==='api/preview'){
    const post=await request.json();validateEntry(post);post.draft=false;
@@ -91,7 +99,8 @@ async function handle(request,storage,authorized,local=false){
   if(!authorized&&!isPublicImage(library,path))return result('Not found','text/plain',404);
   const file=await storage.get(path);return file?result(file,fileType(path),200,'private, max-age=3600'):result('Not found','text/plain',404);
  }
- const d=transform(library,'/',{editor:authorized,examples:authorized?examples:null});
+ const demo=authorized&&u.searchParams.get('examples')==='1';
+ const d=transform(demo?{...library,entries:[]}:library,'/',{editor:authorized,examples:authorized?examples:null});
  if(path==='feed.xml')return result(rss(d,u.origin+'/'),'application/rss+xml; charset=utf-8');
  if(path&&!d.posts.some(p=>path==='posts/'+p.slug+'/')&&!groups.some(g=>path==='collections/'+g.toLowerCase()+'/')){
   if(!path.endsWith('/')&&/^(posts|collections)\/[a-z0-9-]+$/.test(path))return Response.redirect(u.href.replace(u.pathname,u.pathname+'/'),301);
@@ -112,7 +121,8 @@ const service={
    }
    const editing=Boolean(user&&owner===user);
    const landing=Boolean(user&&!owner&&req.method==='GET'&&!/^\/(studio|api)/.test(new URL(req.url).pathname));
-   return await handle(req,storeFor(env.BUCKET),editing||landing)
+   const storage=storeFor(env.BUCKET);
+   return await handle(req,storage,editing||landing,false,editing?githubPublisher(env,user,storage):null)
   }catch(err){
    const api=new URL(req.url).pathname.startsWith('/api/');
    if(!api)console.error(err.message);

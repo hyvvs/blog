@@ -27,7 +27,7 @@ jobs:
           BLOG_URL: ${{ vars.BLOG_URL }}
       - id: articles
         run: |
-          if [ -d _site/posts ]; then
+          if [ -d _site/posts ] || [ -f content/.studio-published ]; then
             echo "ready=true" >> "$GITHUB_OUTPUT"
           else
             echo 'No published entries. The private examples are excluded.' >> "$GITHUB_STEP_SUMMARY"

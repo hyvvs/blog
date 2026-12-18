@@ -147,7 +147,7 @@ function article(p){
  if(!blank)credit($('credit'),id,1);
  $('plate').classList.remove('tall');
  const img=shown.querySelector('img');
- if(img){const measured=()=>{if(current===p)$('plate').classList.toggle('tall',img.naturalHeight>img.naturalWidth)};img.onload=measured;if(img.complete)measured()}
+ if(img){const measured=()=>{if(current===p)$('plate').classList.toggle('tall',img.naturalHeight>img.naturalWidth)};if(img.complete)measured();else img.addEventListener('load',measured,{once:true})}
  const next=posts[(posts.indexOf(p)+1)%posts.length];$('nextname').textContent=next.name;$('next').onclick=()=>go(2,next);
 }
 function draw(d,p,initial=false,scroll=0,origin=null){
@@ -181,7 +181,7 @@ function draw(d,p,initial=false,scroll=0,origin=null){
  if(d===1||scroll===0){const t=d===1?document.querySelector('.choice[aria-current="true"]'):$('rows').children[p.g];if(t)t.focus({preventScroll:true})}else{const b=$('posts').children[posts.indexOf(p)];if(b)b.focus({preventScroll:true})}
  }
 }
-function url(d,p){return base+(d===2?'posts/'+p.slug+'/':d===1?'collections/'+p.label.toLowerCase()+'/':'')}
+function url(d,p){return base+(d===2?'posts/'+p.slug+'/':d===1?'collections/'+p.label.toLowerCase()+'/':'')+(example?'?examples=1':'')}
 function go(d,p,origin=null){if(!p)return;
  try{history.replaceState({key:origin?p.slug:current.slug,d:depth,y:scrollY},'',location.href);history.pushState({key:p.slug,d,y:0},'',url(d,p))}catch{}
  draw(d,p,false,0,origin)

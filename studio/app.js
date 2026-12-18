@@ -1,6 +1,6 @@
 
 const $=id=>document.getElementById(id), labels=['Projects','Writing','Studies','Lab'];
-const today=()=>{let d=new Date();return new Date(+d-d.getTimezoneOffset()*60000).toISOString().slice(0,10)};
+const today=()=>new Date().toISOString().slice(0,10);
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
 const slugify=s=>s.normalize('NFKD').toLowerCase().replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]+/g,'-').replace(/^-+|-+$/g,'').slice(0,85).replace(/-+$/,'');
 let data={author:'',bio:'',entries:[]},post,toastTimer,uploadKind,dirty=false;
@@ -29,6 +29,11 @@ async function api(url,body){
 async function mutate(action){
  const r=await (await api('/api/library',{...action,revision})).json();
  revision=r.revision;
+ if(r.delivery){
+  updateCloud(r.delivery);
+  if(r.delivery.error)modal('Saved in Studio','<p>Your work is safe here. The public website may be out of date.</p><p class="warn">'+esc(r.delivery.error)+'</p>',[['Retry sync',()=>githubAction('retry')],['Later',()=>{}]]);
+ }
+ return r.delivery;
 }
 function save(){dirty=true;$('state').textContent='Unsaved changes'}
 window.onbeforeunload=e=>{if(dirty){e.preventDefault();e.returnValue=''}};
@@ -38,6 +43,7 @@ async function boot(selected){
  revision=r.revision;local=r.local;$('git').hidden=!local;
  data={...r,entries:r.entries.map(p=>({...p,original:p.slug}))};
  dirty=false;
+ updateCloud(r.github);
  if(data.entries.length)load(data.entries.find(p=>p.slug===selected)||data.entries[0]);
  else load(entry());
 }
@@ -70,7 +76,7 @@ function load(p){
  for(const [key,id] of Object.entries(fields))$(id).value=p[key]||'';$('slug').disabled=!!p.original;
  $('group').selectedIndex=p.g;$('status').selectedIndex=p.draft?0:1;$('status').disabled=!!p.sample;
  $('extras').open=false;$('erase').hidden=!p.original;$('md').hidden=!!p.sample;
- $('editor').scrollTop=0;window.scrollTo(0,0);rows();resize();thumb()
+ $('editor').scrollTop=0;window.scrollTo(0,0);rows();resize();thumb();saveLabel()
 }
 function create(){if(!canLeave())return;const p=entry();load(p);$('titleField').focus()}
 
@@ -80,7 +86,7 @@ function autoSlug(p){
  let slug=base,n=1;while(list().some(x=>x.key!==p.key&&x.slug===slug))slug=base+'-'+(++n);
  return slug
 }
-function change(){rows();resize();save()}
+function change(){rows();resize();save();saveLabel()}
 for(const [k,id] of Object.entries(fields)){
  $(id).oninput=()=>{const v=$(id).value;post[k]=v;$(id).value=v;change()}
 }
@@ -121,8 +127,10 @@ async function publish(){
  try{
   const p=prepared();saving=true;
   $('state').textContent='Saving…';$('editor').inert=true;
-  await mutate({kind:'save',post:p,original:p.original});dirty=false;await boot(p.slug);
-  toast(p.draft?'Saved as draft':p.date>today()?'Saved for '+p.date:local?'Markdown saved in content/posts.':'Published to your journal.');
+  const sent=await mutate({kind:'save',post:p,original:p.original});dirty=false;await boot(p.slug);
+  if(sent?.error)return;
+  if(sent?.enabled&&sent.changed){toast('Pushed to GitHub. Follow the Pages build in GitHub status.');return}
+  toast(p.draft?'Saved as draft':p.date>today()?'Saved for '+p.date+' UTC. Sync on that date for GitHub.':local?'Markdown saved in content/posts.':'Published to your journal.');
  }catch(e){$('state').textContent='Not saved';trouble(e)}
  finally{saving=false;$('editor').inert=false}
 }
@@ -226,7 +234,7 @@ function manage(){
  modal('Markdown & backups','<p>Download published Markdown and images to your repository’s content folder. A private backup also contains unpublished entries. Keep it outside Git. Save your changes first.</p>',[['Published ZIP',()=>backup(false).catch(trouble)],['Private backup',()=>backup(true).catch(trouble)],['Import Markdown, ZIP or editor JSON',()=>{if(canLeave()){$('restore').value='';$('restore').click()}}]])
 }
 $('backups').onclick=$('manage').onclick=manage;
-$('how').onclick=()=>modal('After Hours','<p>Set your author profile once. Choose New, write in Markdown and preview. Save as a draft or select Published and save to put the post on the index. Changing a published post to Draft takes it offline.</p><p>Use a leading image or leave the field empty. Add code, tables, links and inline figures as you write.</p><p>'+(local?'This editor writes to your local checkout. Commit and push content to update GitHub.':'This workspace stores your writing privately. Download Published ZIP to move posts into GitHub.')+'</p>',[['Close',()=>{}]]);
+$('how').onclick=()=>modal('After Hours','<p>Set your author profile once. Choose New, write in Markdown and preview. Save as a draft or select Published and save to put the post on the index. Changing a published post to Draft takes it offline.</p><p>Use a leading image or leave the field empty. Add code, tables, links and inline figures as you write.</p><p>'+(local?'This editor writes to your local checkout. Commit and push content to update GitHub.':'Choose Connect GitHub once to publish directly to hyvvs/blog. Published posts are public on GitHub. Drafts and examples stay here.')+'</p>',[['Close',()=>{}]]);
 $('git').onclick=async()=>{
  if(dirty){toast('Save your current post before reviewing Git changes.');return}
  const requestGit=async action=>(await api('/api/git',action)).json();
@@ -241,4 +249,69 @@ $('git').onclick=async()=>{
  }catch(e){trouble(e)}
 };
 window.addEventListener('resize',()=>{if(!$('workspace').hidden)resize()});
-boot().catch(e=>{trouble(e);$('state').textContent='Library unavailable';$('export').disabled=true});document.fonts.ready.then(resize);
+boot().then(githubReturn).catch(e=>{trouble(e);$('state').textContent='Library unavailable';$('export').disabled=true});document.fonts.ready.then(resize);
+
+function saveLabel(){
+ if(!post)return;
+ const published=data.entries.some(x=>x.slug===post.original&&!x.draft);
+ const cloud=data.github?.enabled;
+ $('export').textContent=post.draft?(published?'Unpublish':'Save draft'):post.date>today()?'Save for later':cloud?(published?'Update live':'Publish'):(local?'Save post':'Publish privately');
+}
+function updateCloud(status){
+ if(!status){$('cloud').hidden=true;return}
+ data.github={...data.github,...status};
+ const g=data.github,active=g.enabled;
+ $('cloud').hidden=false;
+ $('cloud').dataset.state=g.error?'error':active?'ok':'';
+ $('cloudTitle').textContent=g.error?'GitHub needs attention':active?'GitHub status':g.slug?'Finish GitHub setup':'Connect GitHub';
+ $('cloudState').textContent=g.error?'Review and retry':active?'Automatic · main · '+g.commit.slice(0,7):'hyvvs/blog · main';
+ saveLabel()
+}
+function cloudDialog(){
+ if(saving)return;
+ const g=data.github;
+ const warning=g.error?'<p class="warn">'+esc(g.error)+'</p>':'';
+ const pages='<a href="https://github.com/hyvvs/blog/settings/pages" target="_blank" rel="noopener">Pages settings</a>';
+ const install=g.slug?'<a href="https://github.com/apps/'+encodeURIComponent(g.slug)+'/installations/new" target="_blank" rel="noopener">Install the app</a>':'';
+ const live=data.entries.filter(p=>!p.draft&&p.date<=today());
+ const remove=['Disconnect',()=>{modal('Disconnect GitHub?','<p>Automatic publishing will stop. This deletes the stored signing key. Existing posts will stay public. You can also remove the app in <a href="https://github.com/settings/apps" target="_blank" rel="noopener">GitHub settings</a>.</p>',[['Disconnect',()=>githubAction('disconnect')],['Cancel',()=>{}]]);return false}];
+ if(g.enabled){
+  const commit=g.commit?'<p>Last sync · <a target="_blank" rel="noopener" href="https://github.com/hyvvs/blog/commit/'+g.commit+'">'+g.commit.slice(0,7)+'</a> · '+new Date(g.at).toLocaleString()+'</p>':'';
+  modal('Automatic publishing',warning+commit+'<p>Published posts and your profile sync to <a href="https://github.com/hyvvs/blog" target="_blank" rel="noopener">hyvvs/blog</a>. Moving a post to Draft or deleting it removes it from the next build. Git history remains public.</p><p><a href="https://github.com/hyvvs/blog/actions/workflows/pages.yml" target="_blank" rel="noopener">Check Pages builds</a> · <a href="https://hyvvs.github.io/blog/" target="_blank" rel="noopener">Public website</a></p><p>In '+pages+' set Source to GitHub Actions.</p>',[[g.error?'Retry sync':'Sync now',()=>githubAction('retry')],['Pause',()=>githubAction('pause')],remove]);
+ }else if(g.slug){
+  modal('Finish GitHub setup',warning+'<ol><li>'+install+' under hyvvs. Choose <b>Only select repositories</b> and select <b>hyvvs/blog</b>.</li><li>In '+pages+', set Source to <b>GitHub Actions</b>.</li><li>Enable automatic publishing below.</li></ol><p>'+ (live.length?'Your profile and these entries will become public on GitHub immediately.':'No published entries yet. Your first publication will include your profile.')+'</p><ul>'+live.map(p=>'<li>'+esc(p.name)+'</li>').join('')+'</ul><p>Drafts and examples are excluded. Future entries need a sync when due.</p>',[['Enable automatic publishing',()=>githubAction('enable')],remove])
+ }else{
+  modal('Connect GitHub','<p>Publish entries and their images to <b>hyvvs/blog</b> on main. Each push starts a GitHub Pages build. Drafts and examples stay private.</p><p>First create a private GitHub App on your <b>hyvvs</b> account. It needs read and write access to repository contents. You’ll return here to choose the repository and turn on publishing.</p>',[['Continue to GitHub',()=>{if(dirty){toast('Save your current post first.');return}githubAction('register')}],['Later',()=>{}]])
+ }
+}
+$('cloud').onclick=cloudDialog;
+async function githubAction(kind,extra={}){
+ if(saving)return;
+ saving=true;$('cloud').disabled=true;$('export').disabled=true;
+ $('cloudState').textContent='Connecting…';
+ try{
+  const result=await (await api('/api/github',{kind,...extra})).json();
+  if(kind==='register'){
+   const form=document.createElement('form'),input=document.createElement('input');
+   form.method='post';form.action='https://github.com/settings/apps/new?state='+encodeURIComponent(result.state);form.target='_top';
+   input.type='hidden';input.name='manifest';input.value=JSON.stringify(result.manifest);
+   form.append(input);document.body.append(form);form.submit();return
+  }
+  updateCloud(result);saving=false;
+  if(result.error||kind==='exchange')cloudDialog();
+  else toast(({enable:'Automatic publishing is on.',retry:result.changed?'Pushed to GitHub.':'GitHub is up to date.',pause:'Publishing paused.',disconnect:'GitHub disconnected.'})[kind]);
+ }catch(e){
+  updateCloud(data.github);
+  modal('GitHub connection','<p class="warn">'+esc(e.message)+'</p>',[['Close',()=>{}]])
+ }finally{saving=false;$('cloud').disabled=false;$('export').disabled=false}
+}
+async function githubReturn(){
+ if(!data.github)return;
+ const query=new URLSearchParams(location.search);
+ if(query.has('code')&&query.has('state')){
+  history.replaceState(null,'','/studio/');
+  await githubAction('exchange',{code:query.get('code'),state:query.get('state')})
+ }else if(query.has('github')||query.has('installation_id')){
+  history.replaceState(null,'','/studio/');cloudDialog()
+ }
+}

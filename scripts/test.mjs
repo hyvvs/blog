@@ -95,3 +95,120 @@ test('Profile links persist across edits and are validated before publication',t
  assert.throws(()=>db.write(saved,{kind:'profile',revision:saved.revision,links:['file:///private']}),/HTTPS/);
  assert.equal(db.read().revision,saved.revision);
 });
+
+import {createHash,generateKeyPairSync,verify,randomBytes} from 'node:crypto';
+function gitMock(){
+ const remote=new Map([['README.md','leave'],['content/profile.json','6c4ebb8659bd89499a100103b553c2ed0ff7b0a9']]);
+ const blobs=new Map(),updates=[];
+ let changes=[],head='initial';
+ async function api(path,body,method){
+  if(path==='/git/ref/heads/main')return {object:{sha:head}};
+  if(path==='/git/commits/'+head)return {tree:{sha:'tree'}};
+  if(path==='/git/trees/tree?recursive=1')return {tree:Array.from(remote,([path,sha])=>({path,sha}))};
+  if(path==='/git/blobs'){
+   const b=Buffer.from(body.content,body.encoding);
+   const sha=createHash('sha1').update('blob '+b.length+'\0').update(b).digest('hex');
+   blobs.set(sha,b);return {sha}
+  }
+  if(path==='/git/trees'){assert.equal(body.base_tree,'tree');changes=body.tree;return {sha:'updated'}}
+  if(path==='/git/commits'){assert.equal(body.parents[0],head);return {sha:head+'1'}}
+  if(path==='/git/refs/heads/main'){
+   assert.equal(method,'PATCH');assert.equal(body.force,false);
+   for(const c of changes)c.sha?remote.set(c.path,c.sha):remote.delete(c.path);
+   head=body.sha;updates.push(changes);return {object:{sha:head}}
+  }
+  throw Error('Unexpected API '+path)
+ }
+ return {api,remote,updates,blobs}
+}
+test('Only public entries and referenced media are sent in one update. Git edits survive.',async()=>{
+ const git=gitMock(),p={...sample,draft:false,body:'![Photo](images/inner.jpg)'};
+ const files={author:'A',bio:'',posts:{[p.slug]:lib.writePost(p),secret:lib.writePost({...p,slug:'secret',draft:true,body:'hidden text'}),future:lib.writePost({...p,slug:'future',date:'2099-12-31',body:'future text'})}};
+ const storage={get:name=>Buffer.from(name)};
+ const send=owned=>lib.publishTree(files,storage,owned,git.api,()=>{});
+ const first=await send({});
+ assert.equal(git.updates.length,1);
+ assert.deepEqual([...git.remote.keys()].sort(),['README.md','content/.studio-published','content/images/inner.jpg','content/images/test.png','content/posts/a-note.md','content/profile.json']);
+ for(const b of git.blobs.values())assert.doesNotMatch(b.toString(),/hidden text|future text/);
+ assert.equal((await send(first.owned)).changed,false);
+ files.posts[p.slug]=lib.writePost({...p,name:'Retitled'});
+ const second=await send(first.owned);
+ assert.equal(git.updates.length,2);
+ const path='content/posts/a-note.md';
+ git.remote.set(path,'other');
+ await assert.rejects(send(second.owned),/changed on GitHub/);
+ assert.equal(git.updates.length,2);
+ git.remote.set(path,second.owned[path]);delete files.posts[p.slug];
+ await send(second.owned);assert.ok(!git.remote.has(path));assert.ok(git.remote.has('content/.studio-published'));
+ assert.equal(git.remote.get('README.md'),'leave');
+});
+test('Private GitHub App registration, scoped tokens, automatic saves, outage and retry',async t=>{
+ const {privateKey,publicKey}=generateKeyPairSync('rsa',{modulusLength:2048});
+ const pem=privateKey.export({format:'pem',type:'pkcs1'}).toString();
+ const {default:worker}=await import('data:text/javascript;base64,'+Buffer.from(bundle(true)).toString('base64'));
+ const git=gitMock(),objects=new Map(),env={STUDIO_WRAP_KEY:randomBytes(32).toString('base64'),BUCKET:{
+  async get(k){return objects.get(k)},async delete(k){objects.delete(k)},
+  async put(k,v,o){
+   if(o?.onlyIf?.etagMatches&&o.onlyIf.etagMatches!==objects.get(k)?.etag)return null;
+   if(o?.onlyIf?.etagDoesNotMatch&&objects.has(k))return null;
+   const obj={text:()=>v,json:()=>JSON.parse(v),etag:crypto.randomUUID()};
+   objects.set(k,obj);return obj
+  }
+ }};
+ const run=async(p,a,user='owner')=>{const r=request(p,a);r.headers.set('oai-authenticated-user-id',user);return worker.fetch(r,env)};
+ const action=async body=>await (await run('api/github',body)).json();
+ await run('studio/');
+ assert.equal((await run('api/github',{kind:'register'},'other')).status,403);
+ assert.equal((await run('api/github',{kind:'exchange',state:'invalid',code:'invalid'})).status,409);
+ const {state,manifest}=await action({kind:'register'});assert.equal(manifest.public,false);
+ assert.deepEqual(manifest.default_permissions,{contents:'write'});
+ let offline=false,authCount=0;
+ t.mock.method(globalThis,'fetch',async(url,options)=>{
+  if(offline)return new Response('',{status:503});
+  const path=new URL(url).pathname+new URL(url).search;
+  const body=options.body?JSON.parse(options.body):undefined;
+  if(path==='/app-manifests/testcode/conversions')return Response.json({owner:{login:'hyvvs'},pem,client_id:'client',id:101,slug:'studio'});
+  const auth=options.headers.Authorization.slice(7);
+  if(auth!=='installation'){
+   const [header,payload,sig]=auth.split('.');
+   assert.ok(verify('RSA-SHA256',Buffer.from(header+'.'+payload),publicKey,Buffer.from(sig,'base64url')));
+   if(path==='/repos/hyvvs/blog/installation')return Response.json({account:{login:'hyvvs'},id:10,app_id:101});
+   assert.equal(path,'/app/installations/10/access_tokens');
+   assert.deepEqual(body,{repositories:['blog'],permissions:{contents:'write'}});authCount++;
+   return Response.json({token:'installation'})
+  }
+  assert.ok(path.startsWith('/repos/hyvvs/blog/'));
+  return Response.json(await git.api(path.slice('/repos/hyvvs/blog'.length),body,options.method))
+ });
+ const setup=await action({kind:'exchange',code:'testcode',state});assert.equal(setup.slug,'studio');
+ assert.doesNotMatch(objects.get('studio-github/app').text(),/PRIVATE KEY/);
+ const enabled=await action({kind:'enable'});assert.equal(enabled.enabled,true,enabled.error);assert.equal(git.updates.length,0);
+ let revision='new';
+ const save=async(post,original)=>{
+  const reply=await (await run('api/library',{kind:'save',revision,post,original})).json();
+  revision=reply.revision;return reply.delivery
+ };
+ await save(sample);assert.equal(authCount,1);
+ const live={...sample,draft:false,image:''};
+ assert.equal((await save(live,live.slug)).changed,true);
+ assert.equal(git.updates.length,1);
+ offline=true;
+ assert.match((await save({...live,body:'Revised'},live.slug)).error,/503/);
+ const saved=await (await run('api/library')).json();
+ assert.equal(saved.entries[0].body,'Revised');assert.doesNotMatch(JSON.stringify(saved.github),/PRIVATE KEY|cipher|installation/);
+ offline=false;assert.equal((await action({kind:'retry'})).changed,true);
+ assert.equal(git.updates.length,2);
+ await save(sample,live.slug);assert.equal(git.remote.has('content/posts/a-note.md'),false);
+ await action({kind:'pause'});await save(live,live.slug);assert.equal(git.updates.length,3);
+ await action({kind:'disconnect'});assert.ok(!objects.has('studio-github/app'))
+});
+test('New mock articles can be opened privately even after publishing a real entry',async t=>{
+ const {db}=temporary(t);db.write(db.read(),{kind:'save',revision:db.read().revision,post:{...sample,draft:false,image:''}});
+ for(const slug of ['one-turn','last-visible-edge','still-points']){
+  const url='posts/'+slug+'/?examples=1';
+  const page=await lib.handle(request(url),db,true);assert.equal(page.status,200);
+  assert.match(await page.text(),new RegExp(slug));
+  assert.equal((await lib.handle(request(url),db,false)).status,404);
+ }
+ assert.doesNotMatch(await (await lib.handle(request(''),db,true)).text(),/last-visible-edge/)
+})

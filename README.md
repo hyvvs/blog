@@ -55,9 +55,24 @@ npm run build
 
 The public output is `_site/`. It contains no editor, backup or draft files. Post URLs are under `posts/<slug>/`. The build provides an RSS feed at `feed.xml` and a sitemap. The site is designed for a personal collection. It paginates the archive and keeps media separate but embeds the published post text to support immediate navigation.
 
-## Private hosted workspace
+## Automatic publishing from hosted Studio
 
-The private hosted version has its own persistent file store. Save as **Published** there to update the private journal. It does not sign in to GitHub or change your repository. Use **Markdown & backups → Published ZIP** and merge the exported `content/` folder into your clone, then review and push. A ZIP adds or updates files. Remove old posts explicitly to mirror deletions. The local editor is the direct Git workflow.
+Open the private Writing Studio and choose **Connect GitHub**. On a phone, open **Posts** first. Setup is required once for this site.
+
+1. Choose **Continue to GitHub** while signed into **hyvvs** and create the private GitHub App. The app asks for repository contents access to commit Markdown and images.
+2. Follow **Install the app**. Choose **Only select repositories** and select **hyvvs/blog**.
+3. In [Pages settings](https://github.com/hyvvs/blog/settings/pages) choose **GitHub Actions** as the source. Make sure Actions is enabled for the repository.
+4. Return to Studio. Review the existing published entries and choose **Enable automatic publishing**. Initial setup syncs any current published posts. A blank journal creates no commit.
+
+For each new post, select **Published** and choose **Publish**. Studio saves your work privately first. It sends current published entries, the public author profile and referenced images to main together. GitHub Actions tests the site and deploys to [the public journal](https://hyvvs.github.io/blog/). A commit can finish before the Pages build. Follow **GitHub status → Check Pages builds** to see deployment progress. No ZIP transfer is needed.
+
+- **Update live**, changing a live entry to Draft, deleting a live entry and a profile save also sync. Git history retains previously published files. The content/.studio-published marker lets Pages rebuild an empty journal when the last entry is removed.
+- Future-dated entries stay off GitHub until a sync on or after their UTC date. Use **GitHub status → Sync now** when due or publish another entry. The daily Pages workflow can only rebuild content already committed to GitHub.
+- **Browse examples** opens the mock journal even after your first post. Example text lives in the development sources and never goes into the public site or the automatic content commit.
+- If a push fails, your private save is retained. Use **Retry sync**. The first sync protects existing GitHub files. Later syncs stop if an owned file has changed in GitHub since the last successful push. To resolve a conflict, incorporate the remote changes in Studio and make the file contents identical on both sides, or restore the last synced file in Git before retrying. Other Markdown entries on GitHub are preserved and remain independent of Studio.
+- **Pause** suspends automatic pushes. **Disconnect** deletes the encrypted application key. Remove the installation in GitHub to revoke access there too. Neither option takes existing content offline.
+
+Hosted publishing requires owner-only access, the BUCKET binding and the **STUDIO_WRAP_KEY** server secret (32 random bytes, base64). The app key is encrypted with AES-GCM and bound to the owner. Never commit secrets, change the wrapping key while connected or paste a token into the editor. After connecting, short-lived installation tokens are requested only for the blog repository. A separate clone continues to use local Git and the manual review button.
 
 **Private backup** includes drafts, media and the profile. Keep the ZIP outside the public checkout. To restore into the hosted editor, choose **Import Markdown, ZIP or editor JSON**. Entries import as drafts and existing slugs are skipped. The earlier After Hours offline editor’s saved JSON backups are also accepted as private drafts. Restore the author profile separately from `content/profile.json`. To restore a local backup use the archived files directly. The previous mockup's sample text and reference images are for private evaluation and never included in the static build. Their source links appear beside the figures.
 
