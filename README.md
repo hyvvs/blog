@@ -44,7 +44,7 @@ Click **+ Lead image** next to the introduction. On a saved post, click its curr
 1. Place your cursor between paragraphs and choose **+ Image**. Pick a file or a built-in simulation. Wait for the upload to finish, then continue writing below the figure.
 2. Click the description below a figure or choose **Edit**. Enter a description and choose **Apply**. For an image this becomes its alternative text. For a model, video or simulation it also appears as the caption.
 3. To remove an occurrence, choose **Edit → Remove figure**. The private upload and any other copies stay available. Undo with **Ctrl+Z** on Windows or **⌘Z** on Mac.
-4. Drag **Move** to rearrange figures directly in **Write**. To inspect the underlying text, choose **Markdown** in the toolbar. Choose **Show media** to return to the visual view.
+4. Drag **Move** to rearrange figures in **Write**. Drag a corner to resize one. To inspect the underlying text, choose **Markdown** in the toolbar. Choose **Show media** to return to the visual view.
 
 Studio shows standalone figures in existing drafts automatically. Code samples and images mixed into a sentence stay as text in Write. To display one of those images as a figure, put its Markdown on a separate line between blank lines. If Studio opens in plain Markdown after a connection problem, you can still write and save. Save or download your work before refreshing.
 
@@ -59,6 +59,18 @@ Studio shows standalone figures in existing drafts automatically. Code samples a
 **On a phone**, drag by **Move**. You can also tap or click **Move** to choose a direction or jump to the beginning or end. The menu shows only the available moves.
 
 **With a keyboard**, Tab to **Move**. Press ↑ or ↓ to move one block, or Home or End to move to the beginning or end. A list, table, quote or code block moves past the figure as a unit. **Ctrl+Z** on Windows or **⌘Z** on Mac undoes one move.
+
+### Resizing figures
+
+1. In **Write**, point at a figure and drag any white corner inward or outward. On a touch screen the corners are already visible. The percentage shows how much of the text column the figure occupies. Release to keep that size or press **Esc** to cancel.
+2. For an exact size, choose **Edit**, enter a whole number from **30** to **100** under **Width**, then choose **Apply**. To return to the original layout, choose **Edit** and **Reset size**. You can also clear the width and choose **Apply**. One undo reverses one drag.
+3. Check **Preview** and **Phone width**, then **Save draft**, **Publish** or **Update live**. A figure set to 60% uses 60% of the text column in every view. The column gets narrower on phones, so check that small labels are still readable.
+
+Pictures, GIFs, videos, GLB models and simulations stay centered and keep their proportions. Only the chosen occurrence changes. You can use one file for a small overview and a full-width detail. The original upload, lead and other articles stay as they were. A small image may look soft if enlarged. Captions and controls keep the full column so they remain usable at narrow widths.
+
+Use **Move** to rearrange a figure. Drag inside a model or simulation to rotate it. Drag a corner to resize it.
+
+In **Markdown**, a custom size looks like `![Standing waves](simulation:wave){width=60%}`. Keep it on its own line with a blank line on each side. The size travels with the figure when you move it, save a draft or restore a backup. Other Markdown readers may display the width text literally.
 
 ## Adding media inside an article
 

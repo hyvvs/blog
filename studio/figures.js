@@ -15,10 +15,11 @@ function writingFigures(body,lexer,blocks){
   if(blocks&&block.type!=='space'&&block.raw.trim()){
    blocks.push({from,to:from+block.raw.replace(/\n+$/,'').length})
   }
-  if(block.type!=='paragraph'||block.tokens.length!==1)continue;
-  const token=block.tokens[0];
-  if(token.type!=='image'||token.raw.includes('\n')||block.raw.trimEnd()!==token.raw)continue;
-  const {href,raw,text}=token;
+  const figure=figureParagraph(block);
+  if(!figure)continue;
+  const {image:{href,text,raw:source},width}=figure;
+  const raw=block.raw.trimEnd();
+  if(source.includes('\n')||(!width&&raw!==source))continue;
   let kind,src='';
   if(href==='simulation:wave')kind='wave';
   else if(href==='simulation:knot')kind='knot';
@@ -29,9 +30,16 @@ function writingFigures(body,lexer,blocks){
   }else if(/^https:\/\//.test(href)||/^\/samples\/[a-z0-9-]+\.jpg$/.test(href)){
    kind='image';src=href
   }else continue;
-  figures.push({from,to:from+raw.length,raw,kind,src,alt:text})
+  figures.push({from,to:from+raw.length,raw,source,width,kind,src,alt:text})
  }
  return figures
+}
+
+function figureMarkup(item,width,alt=item.alt){
+ const source=alt===item.alt?item.source:changeDescription(item.source,alt);
+ if(width===null)return source;
+ if(!Number.isInteger(width)||width<30||width>100)throw Error('Use a whole percentage from 30 to 100.');
+ return source+'{width='+width+'%}'
 }
 
 // Keep destinations, optional titles and reference IDs intact when changing

@@ -5,7 +5,7 @@ function createWriter(parent,source,toggle,changed){
         keymap,defaultKeymap,history,historyKeymap,redo,isolateHistory,placeholder}=StudioCM;
  const reduced=matchMedia('(prefers-reduced-motion: reduce)');
  const showSource=StateEffect.define();
- const cleanups=new WeakMap();
+ const widgets=new WeakMap();
  const scan=doc=>{
   // A partial Markdown edit must never make the text field unusable.
   try{return writingFigures(doc.toString(),marked.lexer)}catch{return []}
@@ -17,11 +17,17 @@ function createWriter(parent,source,toggle,changed){
  function edit(dom){
   const item=current(dom);
   if(!item)return;
-  modal('Edit figure','<label><span class="cap">Description</span><input id="figureText" autocomplete="off"></label>',[
+  function apply(width){
+   const raw=figureMarkup(item,width,$('figureText').value.trim());
+   if(raw!==item.raw)replace(item.from,item.to,raw,false)
+  }
+  modal('Edit figure','<label><span class="cap">Description</span><input id="figureText" autocomplete="off"></label>'+
+   '<label><span class="cap">Width · 30–100% of column</span><input type="number" id="figureWidth" min="30" max="100" step="1" placeholder="Automatic"></label>',[
    ['Apply',()=>{
-    const label=$('figureText').value.trim();
-    if(label!==item.alt)replace(item.from,item.to,changeDescription(item.raw,label),false)
+    if(!size.reportValidity())return false;
+    apply(size.value?size.valueAsNumber:null)
    }],
+   ...(item.width?[['Reset size',()=>apply(null)]]:[]),
    ['Remove figure',()=>{
     const end=item.to+(view.state.sliceDoc(item.to,item.to+2)==='\n\n'?2:0);
     replace(item.from,end,'',false);
@@ -29,7 +35,8 @@ function createWriter(parent,source,toggle,changed){
    }]
   ]);
   const input=$('figureText');input.value=item.alt;input.select();
-  input.onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing){e.preventDefault();$('buttons').firstChild.click()}}
+  const size=$('figureWidth');size.value=item.width??'';
+  size.onkeydown=input.onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing){e.preventDefault();$('buttons').firstChild.click()}}
  }
  class Figure extends WidgetType{
   constructor(item){super();this.item=item}
@@ -38,15 +45,24 @@ function createWriter(parent,source,toggle,changed){
    return raw===other.item.raw&&src===other.item.src
   }
   get estimatedHeight(){return 425}
+  // Width-only changes preserve video playback, model rotation and focus.
+  updateDOM(box){
+   const previous=widgets.get(box)?.item;
+   if(!previous||previous.source!==this.item.source||previous.src!==this.item.src)return false;
+   setFigureWidth(box.querySelector('.figureFrame'),this.item.width);
+   return true
+  }
   toDOM(view){
    const {kind,src,alt}=this.item;
    const box=document.createElement('div'),figure=document.createElement('figure');
    box.className='writeMedia';box.contentEditable='false';box.append(figure);
-   const screen=document.createElement('div');figure.append(screen);
+   const frame=document.createElement('div'),screen=document.createElement('div');
+   frame.className='figureFrame';figure.append(frame);frame.append(screen);
+   const detach=resizer.attach(box,frame,this.item.width);
    const caption=document.createElement('figcaption');
    const label=document.createElement('button'),action=document.createElement('button');
    label.textContent=alt||'Add description';action.textContent='Edit';
-   label.title=action.title='Edit description or remove figure';
+   label.title=action.title='Edit description, width or remove figure';
    label.onclick=action.onclick=()=>edit(box);action.setAttribute('aria-label','Edit figure');
    caption.append(label,mover.attach(box,screen,kind),action);figure.append(caption);
    const measure=new ResizeObserver(()=>view.requestMeasure());measure.observe(box);
@@ -59,10 +75,10 @@ function createWriter(parent,source,toggle,changed){
     figure.className='inlineMedia';figure.dataset.figure='0';screen.className='inlineStage';
     dispose=mountInline(box,[this.item],'/',reduced)
    }
-   cleanups.set(box,()=>{measure.disconnect();dispose?.()});
+   widgets.set(box,{item:this.item,dispose:()=>{detach();measure.disconnect();dispose?.()}});
    return box
   }
-  destroy(dom){cleanups.get(dom)?.();cleanups.delete(dom)}
+  destroy(dom){widgets.get(dom)?.dispose();widgets.delete(dom)}
  }
  function display(doc,raw){
   if(raw)return Decoration.none;
@@ -117,19 +133,20 @@ function createWriter(parent,source,toggle,changed){
   EditorView.lineWrapping,placeholder(source.placeholder),
   EditorView.contentAttributes.of({'aria-label':'Body in Markdown',spellcheck:'false',autocapitalize:'off'}),
   EditorView.updateListener.of(update=>{
-   if(update.docChanged||update.startState.field(media)!==update.state.field(media))mover.cancel();
+   if(update.docChanged||update.startState.field(media)!==update.state.field(media)){
+    mover.cancel();resizer.cancel();syncMode(update.state)
+   }
    if(update.docChanged){
     source.value=update.state.doc.toString();changed(source.value)
    }
-   if(update.docChanged||update.startState.field(media)!==update.state.field(media))syncMode(update.state)
   })
  ];
  const state=doc=>EditorState.create({doc,extensions});
- const view=new EditorView({parent,state:state(source.value)});
- const mover=figureMover(view,parent,current);
+ const view=new EditorView({parent,state:state('')});
+ const mover=figureMover(view,parent,current),resizer=figureResizer(view,current,replace);
  source.hidden=true;parent.hidden=false;
  function reset(){
-  mover.cancel();view.setState(state(source.value));syncMode(view.state)
+  mover.cancel();resizer.cancel();view.setState(state(source.value));syncMode(view.state)
  }
  function select(){
   const {from,to}=view.state.selection.main;
@@ -147,6 +164,11 @@ function createWriter(parent,source,toggle,changed){
   view.dispatch({effects:showSource.of(!raw),selection:item?{anchor:item.to}:undefined,scrollIntoView:true});
   view.focus()
  };
- syncMode(view.state);
- return {reset,select,replace,measure:()=>view.requestMeasure()}
+ if(source.value)reset();else syncMode(view.state);
+ // In Markdown mode the insertion point can be inside a size or reference.
+ function afterFigure(at){
+  const item=scan(view.state.doc).find(f=>at>f.from&&at<f.to);
+  return item?.to??at
+ }
+ return {reset,select,replace,afterFigure,measure:()=>view.requestMeasure()}
 }

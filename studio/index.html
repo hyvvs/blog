@@ -56,6 +56,19 @@ dialog{background:#101112;color:#f5f5f5;border:1px solid #414346;width:min(92%,5
 #writing .cm-content ::selection{background:#465361;color:white}
 #writing .writeMedia{cursor:auto;white-space:normal;letter-spacing:normal;line-height:1.35;overflow-anchor:none}
 .writeMedia figure{margin:0;width:100%}
+.figureFrame{position:relative;margin-inline:auto;max-width:100%}
+.writeMedia figure:not(.inlineMedia) .figureFrame:not(.sized){width:fit-content}
+.writeMedia .sized img{width:100%;height:auto;max-height:none}
+.writeMedia .sized .inlineStage{max-height:none}
+.resizeGrip{position:absolute;width:26px;height:26px;z-index:1;touch-action:none;user-select:none;opacity:0}
+.resizeGrip:before{content:"";position:absolute;inset:7px;border:solid #fff;border-width:2px 0 0 2px;filter:drop-shadow(0 0 2px #000)}
+.resizeGrip.nw{left:-9px;top:-9px;cursor:nwse-resize}
+.resizeGrip.ne{right:-9px;top:-9px;transform:rotate(90deg);cursor:nesw-resize}
+.resizeGrip.sw{left:-9px;bottom:-9px;transform:rotate(-90deg);cursor:nesw-resize}
+.resizeGrip.se{right:-9px;bottom:-9px;transform:rotate(180deg);cursor:nwse-resize}
+.writeMedia:not(.moving):is(:hover,:focus-within) .resizeGrip,.resizing .resizeGrip{opacity:1}
+@media(pointer:coarse){.resizeGrip{opacity:1;width:32px;height:32px}.resizeGrip:before{inset:10px}}
+.sizeReadout{position:absolute;left:50%;transform:translateX(-50%);pointer-events:none;z-index:2;background:#eee;color:#080808;padding:5px 9px;font:12px Mono}
 .writeMedia img{display:block;max-height:70svh;max-width:100%;margin:auto}
 .writeMedia .inlineStage{position:relative;isolation:isolate;width:100%;aspect-ratio:1200/680;max-height:70svh;overflow:hidden;background:black}
 .writeMedia .rich{height:100%;display:grid;place-items:center}

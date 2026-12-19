@@ -56,9 +56,11 @@ function renderMarkdown(raw,base,images,figures=[]){
  // ordinary images and arbitrary filenames out of the media manifest.
  const paragraph=r.paragraph;
  r.paragraph=function(token){
-  const item=token.tokens.length===1&&token.tokens[0];
-  if(item?.type==='image'){
-   const {href,text}=item;
+  const figure=figureParagraph(token);
+  if(figure){
+   const {image,width}=figure;
+   const {href,text}=image;
+   const size=width?' style="width:'+width+'%"':'';
    const path=href.startsWith('media:')?href.slice(6):'';
    const kind=href==='simulation:wave'?'wave':href==='simulation:knot'?'knot':
      leadPath.test(path)?(/\.glb$/i.test(path)?'model':'video'):'';
@@ -66,8 +68,9 @@ function renderMarkdown(raw,base,images,figures=[]){
     if(path)images?.add(path);
     const alt=text||({wave:'Standing waves',knot:'Torus knot',video:'Animation',model:'3D model'})[kind];
     const index=figures.push({kind,src:path?base+path:'',alt})-1;
-    return '<figure class="inlineMedia" data-figure="'+index+'"><div class="inlineStage"></div><figcaption>'+escapeText(alt)+'</figcaption></figure>\n'
+    return '<figure class="inlineMedia'+(width?' sizedFigure':'')+'" data-figure="'+index+'"><div class="inlineStage"'+size+'></div><figcaption>'+escapeText(alt)+'</figcaption></figure>\n'
    }
+   if(width&&pictureURL(href,base))return '<p class="sizedImage"'+size+'>'+r.image(image)+'</p>\n'
   }
   return paragraph.call(this,token)
  };

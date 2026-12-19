@@ -484,8 +484,8 @@ test('Sandboxed Studio preview carries its own fonts, CSS and reader without aut
 function writerTools(){
  const mod={exports:{}};
  new Function('module','exports',read('vendor/marked.min.js'))(mod,mod.exports);
- const {writingFigures,changeDescription,figureLocations,moveFigure}=new Function(read('studio/figures.js')+
-  '\nreturn {writingFigures,changeDescription,figureLocations,moveFigure}')();
+ const {writingFigures,changeDescription,figureLocations,moveFigure,figureMarkup}=new Function(read('studio/figure-size.js')+read('studio/figures.js')+
+  '\nreturn {writingFigures,changeDescription,figureLocations,moveFigure,figureMarkup}')();
  const {lexer}=mod.exports;
  const layout=(s,from)=>figureLocations(s,from,lexer);
  const move=(plan,slot)=>{
@@ -493,8 +493,43 @@ function writerTools(){
   if(!change)return plan.body;
   return change.changes.reduceRight((s,c)=>s.slice(0,c.from)+c.insert+s.slice(c.to),plan.body)
  };
- return {scan:s=>writingFigures(s,lexer),changeDescription,layout,move}
+ return {scan:s=>writingFigures(s,lexer),changeDescription,layout,move,figureMarkup}
 }
+test('Width belongs to the figure, survives moving and renaming, and resets without rewriting links',()=>{
+ const {scan,layout,move,figureMarkup}=writerTools();
+ const ref='[A]: images/p.png "Title"',fig='![A]';
+ const body=[ref,fig+'{width=30%}',fig+'{width=90%}','End'].join('\n\n');
+ const [small,large]=scan(body);
+ assert.equal(figureMarkup(small,60,'A [new]'),'![A \\[new\\]][A]{width=60%}');
+ assert.equal(figureMarkup(large,null),fig);
+ assert.equal(figureMarkup(large,100),'![A]{width=100%}');
+ assert.equal(body.slice(small.from,small.to),small.raw);
+ assert.deepEqual(scan(move(layout(body,large.from),0)).map(f=>f.width),[90,30]);
+ for(const x of [0,20,45.1,101,NaN,'50'])assert.throws(()=>figureMarkup(small,x))
+});
+test('Article output and Write agree on widths without affecting assets or default markup',()=>{
+ const {scan}=writerTools();
+ const blocks=['images/a.gif','images/a.gif','media:images/v.mp4','media:images/m.glb','simulation:wave','simulation:knot'];
+ const sizes=[30,100,59,86,71,42];
+ const body=blocks.map((x,i)=>'![Fig '+i+']('+x+'){width='+sizes[i]+'%}').join('\n\n');
+ const post={...sample,draft:false,body,image:'',asset:''};
+ const [reader]=lib.transform({entries:[post]},'/blog/').posts;
+ assert.deepEqual(scan(body).map(f=>f.width),sizes);
+ assert.deepEqual([...reader.html.matchAll(/style="width:(\d+)%"/g)].map(m=>Number(m[1])),sizes);
+ assert.deepEqual([...lib.postImages(post)],['images/a.gif','images/v.mp4','images/m.glb']);
+ assert.equal(reader.figures.length,4);
+ assert.ok(!reader.html.includes('{width='));
+ const [original]=lib.transform({entries:[{...post,body:'![A](images/a.gif)'}]},'/blog/').posts;
+ assert.equal(original.html.trim(),'<p><img loading="lazy" src="/blog/images/a.gif" alt="A"></p>')
+});
+test('Only an exact width on a standalone figure becomes a layout instruction',()=>{
+ const {scan}=writerTools(),img='![A](images/a.gif)';
+ const body=['29','101','33.5','070','30%}more{width=60','50%";color:red'].map(w=>img+'{width='+w+'%}')
+  .concat(['~~~\n'+img+'{width=50%}\n~~~','Text '+img+'{width=50%}',img+'{width=50%} trailing']).join('\n\n');
+ assert.equal(scan(body).length,0);
+ const [p]=lib.transform({entries:[{...sample,body,draft:false}]},'/').posts;
+ assert.ok(!p.html.includes('style='))
+});
 test('Write shows media from actual paragraphs with original document offsets',()=>{
  const {scan}=writerTools();
  const raw=['[fig]: images/p.png','## A curve','![Graph][fig]','![Loop](images/knot.gif "Title")',
