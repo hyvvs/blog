@@ -530,6 +530,57 @@ test('Only an exact width on a standalone figure becomes a layout instruction',(
  const [p]=lib.transform({entries:[{...sample,body,draft:false}]},'/').posts;
  assert.ok(!p.html.includes('style='))
 });
+test('Pair and unpair either occurrence without rewriting widths, text or references',()=>{
+ const {scan,layout,move}=writerTools();
+ const a='![Wave](simulation:wave){width=60%}',b='![Diagram][plot]',c='![Knot](simulation:knot)';
+ const body=['[plot]: images/sample.png','Start',a,'Space',b,c,'End'].join('\n\n');
+ for(const [src,target] of [[a,b],[b,a]])for(const side of [0,1]){
+  const pair=move(layout(body,body.indexOf(src)),{target:body.indexOf(target),side});
+  const cells=scan(pair).filter(f=>f.split);
+  assert.deepEqual(cells.map(f=>f.raw),side?[target,src]:[src,target]);
+  assert.ok(cells.every(f=>f.split===50&&pair.slice(f.from,f.to)===f.raw));
+  assert.ok(pair.includes('Start')&&pair.includes('Space')&&pair.endsWith('End'));
+  for(const cell of cells){
+   const plan=layout(pair,cell.from),swap=move(plan,'swap');
+   assert.deepEqual(scan(swap).filter(f=>f.split).map(f=>f.raw),cells.map(f=>f.raw).reverse());
+   assert.equal(move(plan,'separate'),pair.replace(' {split=50} ','\n\n'));
+   for(let i=0;i<=plan.blocks.length;i++){
+    const detached=move(plan,i);
+    assert.ok(!detached.includes('{split='));
+    assert.deepEqual(scan(detached).map(f=>f.raw).sort(),[a,b,c].sort())
+   }
+   const other=move(plan,{target:pair.indexOf(c),side:1});
+   assert.deepEqual(scan(other).filter(f=>f.split).map(f=>f.raw),[c,cell.raw])
+  }
+  assert.equal(move(layout(pair,pair.indexOf(c)),{target:cells[0].from,side:1}),pair)
+ }
+});
+test('Two media per row retain their own paths, widths and order in the article and publication',()=>{
+ const {scan}=writerTools();
+ const sources=['images/a.gif','images/a.png','media:images/v.mp4','media:images/r.glb','simulation:wave','simulation:knot'];
+ for(const a of sources)for(const b of sources){
+  const pair='![A]('+a+'){width=49%} {split=70} ![B]('+b+'){width=83%}';
+  const post={...sample,draft:false,body:pair+'\n\n'+pair,image:'',asset:''};
+  const items=scan(post.body),[reader]=lib.transform({entries:[post]},'/blog/').posts;
+  assert.equal((reader.html.match(/class="figurePair"/g)||[]).length,2);
+  assert.deepEqual(items.map(f=>f.width),[49,83,49,83]);
+  assert.deepEqual(items.map(f=>f.side),[0,1,0,1]);
+  assert.equal(reader.figures.length,items.filter(f=>f.kind!=='image').length);
+  assert.ok(reader.html.includes('--left:70fr;--right:30fr'));
+  assert.ok(!reader.html.includes('{split='));
+  assert.deepEqual([...lib.postImages(post)],[...new Set([a,b].filter(x=>!x.startsWith('simulation')).map(x=>x.replace(/^media:/,'')))])
+ }
+});
+test('Pair syntax stays literal in code, prose and malformed or oversized groups',()=>{
+ const {scan}=writerTools(),a='![K](simulation:knot)',b='![W](simulation:wave)';
+ const row=a+' {split=30} '+b;
+ const body=['~~~\n'+row+'\n~~~','Lead '+row,row+' {split=50} '+a,row+' end',row.replace('30','29'),
+  row.replace('30','71'),row.replace('30','4.5'),row.replace('30','50;opacity:0'),row.replace('wave','unknown')].join('\n\n');
+ assert.equal(scan(body).length,0);
+ const [p]=lib.transform({entries:[{...sample,body,draft:false}]},'/').posts;
+ assert.ok(!p.html.includes('pairGrid'));assert.equal(p.figures.length,0);
+ assert.deepEqual(scan(row).map(f=>f.split),[30,30])
+});
 test('Write shows media from actual paragraphs with original document offsets',()=>{
  const {scan}=writerTools();
  const raw=['[fig]: images/p.png','## A curve','![Graph][fig]','![Loop](images/knot.gif "Title")',

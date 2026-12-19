@@ -44,7 +44,7 @@ Click **+ Lead image** next to the introduction. On a saved post, click its curr
 1. Place your cursor between paragraphs and choose **+ Image**. Pick a file or a built-in simulation. Wait for the upload to finish, then continue writing below the figure.
 2. Click the description below a figure or choose **Edit**. Enter a description and choose **Apply**. For an image this becomes its alternative text. For a model, video or simulation it also appears as the caption.
 3. To remove an occurrence, choose **Edit → Remove figure**. The private upload and any other copies stay available. Undo with **Ctrl+Z** on Windows or **⌘Z** on Mac.
-4. Drag **Move** to rearrange figures in **Write**. Drag a corner to resize one. To inspect the underlying text, choose **Markdown** in the toolbar. Choose **Show media** to return to the visual view.
+4. Drag **Move** to rearrange figures in **Write**. Drop at another figure’s side to pair them. Drag a corner to resize one. To inspect the underlying text, choose **Markdown** in the toolbar. Choose **Show media** to return to the visual view.
 
 Studio shows standalone figures in existing drafts automatically. Code samples and images mixed into a sentence stay as text in Write. To display one of those images as a figure, put its Markdown on a separate line between blank lines. If Studio opens in plain Markdown after a connection problem, you can still write and save. Save or download your work before refreshing.
 
@@ -60,13 +60,26 @@ Studio shows standalone figures in existing drafts automatically. Code samples a
 
 **With a keyboard**, Tab to **Move**. Press ↑ or ↓ to move one block, or Home or End to move to the beginning or end. A list, table, quote or code block moves past the figure as a unit. **Ctrl+Z** on Windows or **⌘Z** on Mac undoes one move.
 
+### Placing figures side by side
+
+1. Insert two figures with **+ Image**. Drag **Move** from one to the left or right edge of the other. Release when you see a **vertical line** and **Place left** or **Place right**. A horizontal line puts the figure on its own row. On a computer you can also drag a picture, GIF or video directly. Use **Move** for models and simulations so dragging inside them still rotates the view.
+2. A new row starts at **50 / 50**. Drag the divider to give either side 30–70% of the space. Click it for an exact percentage or choose **Equal widths**. A corner changes just that figure’s size within its column. The divider changes both columns.
+3. Choose **Move → Swap sides** or drag one figure onto its partner. **Move → Separate figures** puts both back on their own rows. You can also drag just one out to a horizontal line. Removing a figure leaves the other one in place. Each keeps its description and individual size.
+4. Check **Preview** at full width and **Phone width** before saving. Choose **Save draft**, **Publish** or **Update live** as usual. Readers see the figures and their playback or model controls. The divider and editing handles stay in Write.
+
+**On a phone or with a keyboard**, put two figures in consecutive paragraphs, then choose **Move → Pair with previous** or **Pair with next**. Use **Move → Column widths** even when the figures are stacked. With the divider focused, use ← or → for one percentage point, hold Shift for five, or press Enter for exact widths. Press **Esc** during a drag to cancel. Undo reverses one change at a time.
+
+**Narrow layouts** stack the left figure above the right when the available text column is under 540 pixels. Each figure uses its own saved width within the available space. The split returns automatically when the column widens. For two detailed models, start with equal widths. For a wide diagram alongside a small animation, try 65 / 35.
+
+**Markdown and backups** keep a pair together on one line. For example, `![Wave](simulation:wave) {split=60} ![Knot](simulation:knot)` gives the wave 60% of the row after the gap. The split marker is specific to After Hours and may appear as text in other Markdown apps. Put a blank line before and after the pair. Use a private ZIP to include your uploaded files.
+
 ### Resizing figures
 
 1. In **Write**, point at a figure and drag any white corner inward or outward. On a touch screen the corners are already visible. The percentage shows how much of the text column the figure occupies. Release to keep that size or press **Esc** to cancel.
 2. For an exact size, choose **Edit**, enter a whole number from **30** to **100** under **Width**, then choose **Apply**. To return to the original layout, choose **Edit** and **Reset size**. You can also clear the width and choose **Apply**. One undo reverses one drag.
 3. Check **Preview** and **Phone width**, then **Save draft**, **Publish** or **Update live**. A figure set to 60% uses 60% of the text column in every view. The column gets narrower on phones, so check that small labels are still readable.
 
-Pictures, GIFs, videos, GLB models and simulations stay centered and keep their proportions. Only the chosen occurrence changes. You can use one file for a small overview and a full-width detail. The original upload, lead and other articles stay as they were. A small image may look soft if enlarged. Captions and controls keep the full column so they remain usable at narrow widths.
+Pictures, GIFs, videos, GLB models and simulations stay centered and keep their proportions. Only the chosen occurrence changes. You can use one file for a small overview and a full-width detail. The original upload, lead and other articles stay as they were. A small image may look soft if enlarged. Captions and controls use the available column. Within a pair, each figure has its own column.
 
 Use **Move** to rearrange a figure. Drag inside a model or simulation to rotate it. Drag a corner to resize it.
 
@@ -186,7 +199,7 @@ The supported front matter is one field per line. Use JSON double quotes for mul
 
 ### Inline Markdown
 
-Use regular Markdown for images and GIFs. Studio writes standalone media blocks for videos, GLBs and built-in simulations. Use one block per paragraph. Only referenced uploads are included in publication. Code samples are ignored.
+Use regular Markdown for images and GIFs. Studio writes standalone media blocks for videos, GLBs and built-in simulations. Use one block per paragraph or join two figures with the split marker described above. Only referenced uploads are included in publication. Code samples are ignored.
 
 ```markdown
 ![Bench photograph](images/bench.jpg)

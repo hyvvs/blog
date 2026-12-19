@@ -55,9 +55,7 @@ function renderMarkdown(raw,base,images,figures=[]){
  // A rich figure occupies its own paragraph. Keep examples, code,
  // ordinary images and arbitrary filenames out of the media manifest.
  const paragraph=r.paragraph;
- r.paragraph=function(token){
-  const figure=figureParagraph(token);
-  if(figure){
+ function renderFigure(figure){
    const {image,width}=figure;
    const {href,text}=image;
    const size=width?' style="width:'+width+'%"':'';
@@ -71,8 +69,15 @@ function renderMarkdown(raw,base,images,figures=[]){
     return '<figure class="inlineMedia'+(width?' sizedFigure':'')+'" data-figure="'+index+'"><div class="inlineStage"'+size+'></div><figcaption>'+escapeText(alt)+'</figcaption></figure>\n'
    }
    if(width&&pictureURL(href,base))return '<p class="sizedImage"'+size+'>'+r.image(image)+'</p>\n'
+ }
+ r.paragraph=function(token){
+  const pair=figurePair(token);
+  if(pair){
+   const cells=pair.cells.map(cell=>'<div class="pairCell">'+(renderFigure(cell)??r.image(cell.image))+'</div>');
+   return '<div class="figurePair"><div class="pairGrid" style="'+pairStyle(pair.split)+'">'+cells.join('')+'</div></div>\n'
   }
-  return paragraph.call(this,token)
+  const figure=figureParagraph(token);
+  return (figure&&renderFigure(figure))??paragraph.call(this,token)
  };
  r.image=({href,text})=>{
   if(images&&imagePath.test(href))images.add(href);

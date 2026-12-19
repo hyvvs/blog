@@ -10,9 +10,10 @@ function createWriter(parent,source,toggle,changed){
   // A partial Markdown edit must never make the text field unusable.
   try{return writingFigures(doc.toString(),marked.lexer)}catch{return []}
  };
- function current(dom){
-  const pos=view.posAtDOM(dom);
-  return scan(view.state.doc).find(f=>f.from<=pos&&pos<=f.to)
+ function current(dom,items=scan(view.state.doc)){
+  const row=dom.closest('.figurePair')||dom;
+  const pos=view.posAtDOM(row),side=Number(dom.dataset.side||0);
+  return items.find(f=>f.rowStart<=pos&&pos<=f.rowEnd&&f.side===side)
  }
  function edit(dom){
   const item=current(dom);
@@ -22,13 +23,18 @@ function createWriter(parent,source,toggle,changed){
    if(raw!==item.raw)replace(item.from,item.to,raw,false)
   }
   modal('Edit figure','<label><span class="cap">Description</span><input id="figureText" autocomplete="off"></label>'+
-   '<label><span class="cap">Width · 30–100% of column</span><input type="number" id="figureWidth" min="30" max="100" step="1" placeholder="Automatic"></label>',[
+   '<label><span class="cap">Width · 30–100% of '+(item.split?'cell':'column')+'</span><input type="number" id="figureWidth" min="30" max="100" step="1" placeholder="Automatic"></label>',[
    ['Apply',()=>{
     if(!size.reportValidity())return false;
     apply(size.value?size.valueAsNumber:null)
    }],
    ...(item.width?[['Reset size',()=>apply(null)]]:[]),
    ['Remove figure',()=>{
+    if(item.split){
+     const sibling=scan(view.state.doc).find(f=>f.rowStart===item.rowStart&&f.side!==item.side);
+     replace(item.rowStart,item.rowEnd,sibling.raw,false);
+     requestAnimationFrame(()=>view.focus());return
+    }
     const end=item.to+(view.state.sliceDoc(item.to,item.to+2)==='\n\n'?2:0);
     replace(item.from,end,'',false);
     requestAnimationFrame(()=>view.focus())
@@ -80,11 +86,43 @@ function createWriter(parent,source,toggle,changed){
   }
   destroy(dom){widgets.get(dom)?.dispose();widgets.delete(dom)}
  }
+ // Treat the row as one Markdown block while mounting each figure with
+ // its own media lifecycle. Divider changes never recreate a playing video.
+ class Pair extends WidgetType{
+  constructor(left,right){
+   super();this.split=left.split;this.cells=[new Figure(left),new Figure(right)]
+  }
+  eq(other){return this.split===other.split&&this.cells.every((cell,i)=>cell.eq(other.cells[i]))}
+  get estimatedHeight(){return 340}
+  toDOM(view){
+   const row=document.createElement('div'),grid=document.createElement('div');
+   row.className='figurePair';row.contentEditable='false';grid.className='pairGrid';row.append(grid);
+   this.cells.forEach((cell,i)=>{
+    const box=cell.toDOM(view);box.dataset.side=i;box.classList.add('pairCell');grid.append(box)
+   });
+   columns.attach(grid,this.split);
+   return row
+  }
+  updateDOM(row){
+   const grid=row.firstElementChild;
+   if(!this.cells.every((cell,i)=>cell.updateDOM(grid.children[i])))return false;
+   columns.paint(grid,this.split);
+   return true
+  }
+  destroy(row){
+   const grid=row.firstElementChild;
+   columns.detach(grid);
+   this.cells.forEach((cell,i)=>cell.destroy(grid.children[i]))
+  }
+ }
  function display(doc,raw){
   if(raw)return Decoration.none;
-  const ranges=scan(doc).map(item=>Decoration.replace({
-   block:true,inclusive:false,widget:new Figure(item)
-  }).range(item.from,item.to));
+  const items=scan(doc),ranges=[];
+  for(let i=0;i<items.length;i++){
+   const item=items[i];
+   const widget=item.split?new Pair(item,items[++i]):new Figure(item);
+   ranges.push(Decoration.replace({block:true,inclusive:false,widget}).range(item.rowStart,item.rowEnd))
+  }
   return Decoration.set(ranges)
  }
  const media=StateField.define({
@@ -134,7 +172,7 @@ function createWriter(parent,source,toggle,changed){
   EditorView.contentAttributes.of({'aria-label':'Body in Markdown',spellcheck:'false',autocapitalize:'off'}),
   EditorView.updateListener.of(update=>{
    if(update.docChanged||update.startState.field(media)!==update.state.field(media)){
-    mover.cancel();resizer.cancel();syncMode(update.state)
+    mover.cancel();resizer.cancel();columns.cancel();syncMode(update.state)
    }
    if(update.docChanged){
     source.value=update.state.doc.toString();changed(source.value)
@@ -143,32 +181,35 @@ function createWriter(parent,source,toggle,changed){
  ];
  const state=doc=>EditorState.create({doc,extensions});
  const view=new EditorView({parent,state:state('')});
- const mover=figureMover(view,parent,current),resizer=figureResizer(view,current,replace);
+ const columns=figureColumns(view,current,replace);
+ const mover=figureMover(view,parent,current,columns),resizer=figureResizer(view,current,replace);
  source.hidden=true;parent.hidden=false;
  function reset(){
-  mover.cancel();resizer.cancel();view.setState(state(source.value));syncMode(view.state)
+  mover.cancel();resizer.cancel();columns.cancel();view.setState(state(source.value));syncMode(view.state)
  }
  function select(){
   const {from,to}=view.state.selection.main;
   return {start:from,end:to}
  }
  function replace(from,to,insert,focus=true){
-  view.dispatch({changes:{from,to,insert},selection:{anchor:from+insert.length},
+  const row=!view.state.field(media).raw&&scan(view.state.doc).find(f=>f.split&&from>=f.rowStart&&to<=f.rowEnd&&from!==to);
+  const anchor=(row?row.rowEnd-to:0)+from+insert.length;
+  view.dispatch({changes:{from,to,insert},selection:{anchor},
    userEvent:'input.media',annotations:isolateHistory.of('full'),scrollIntoView:focus});
   if(focus)view.focus()
  }
  toggle.onclick=()=>{
   const {raw}=view.state.field(media);
   const pos=view.state.selection.main.head;
-  const item=raw&&scan(view.state.doc).find(f=>pos>f.from&&pos<f.to);
-  view.dispatch({effects:showSource.of(!raw),selection:item?{anchor:item.to}:undefined,scrollIntoView:true});
+  const item=raw&&scan(view.state.doc).find(f=>pos>f.rowStart&&pos<f.rowEnd);
+  view.dispatch({effects:showSource.of(!raw),selection:item?{anchor:item.rowEnd}:undefined,scrollIntoView:true});
   view.focus()
  };
  if(source.value)reset();else syncMode(view.state);
  // In Markdown mode the insertion point can be inside a size or reference.
  function afterFigure(at){
-  const item=scan(view.state.doc).find(f=>at>f.from&&at<f.to);
-  return item?.to??at
+  const item=scan(view.state.doc).find(f=>at>f.rowStart&&at<f.rowEnd);
+  return item?.rowEnd??at
  }
  return {reset,select,replace,afterFigure,measure:()=>view.requestMeasure()}
 }

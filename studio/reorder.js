@@ -1,5 +1,5 @@
 // Pointer, touch and keyboard use the same positions and one undoable edit.
-function figureMover(view,parent,current){
+function figureMover(view,parent,current,columns){
  const {EditorView,isolateHistory}=StudioCM;
  let stop=null;
  function layout(box){
@@ -15,7 +15,7 @@ function figureMover(view,parent,current){
   catch(e){toast(e.message);return}
   if(!move)return;
   const {changes,start}=move;
-  const pos=start+plan.item.raw.length;
+  const pos=move.end;
   view.dispatch({changes,selection:{anchor:pos},userEvent:'move.figure',
    annotations:isolateHistory.of('full'),
    effects:EditorView.scrollIntoView(start+1,{y:'center'})});
@@ -27,16 +27,26 @@ function figureMover(view,parent,current){
     }
    })
   }
-  toast('Figure moved')
+  toast(typeof slot==='object'?'Figures paired':slot==='swap'?'Sides swapped':slot==='separate'?'Figures separated':'Figure moved')
  }
  function directions(plan){
   const {index,blocks}=plan;
-  return {ArrowUp:index-1,ArrowDown:index+2,Home:0,End:blocks.length}
+  const offset=plan.partner?0:1;
+  return {ArrowUp:index-offset,ArrowDown:index+1+offset,Home:0,End:blocks.length}
  }
  function menu(box){
   const plan=layout(box);if(!plan)return;
   const {index,blocks}=plan,positions=directions(plan);
   const items=[];
+  if(plan.partner){
+   items.push(['Swap sides',()=>place(plan,'swap',true)],
+    ['Column widths',()=>{columns.edit(box.parentElement);return false}],
+    ['Separate figures',()=>place(plan,'separate',true)])
+  }
+  for(const [delta,label] of [[-1,'Pair with previous'],[1,'Pair with next']]){
+   const target=plan.figures.find(f=>f.rowStart===blocks[index+delta]?.from&&!f.split);
+   if(target)items.push([label,()=>place(plan,{target:target.from,side:delta===1?0:1},true)])
+  }
   for(const [key,name] of [['ArrowUp','Move up'],['ArrowDown','Move down'],['Home','Move to start'],['End','Move to end']]){
    const at=positions[key];
    if(at<0||at>blocks.length||at===index||at===index+1)continue;
@@ -44,7 +54,7 @@ function figureMover(view,parent,current){
    items.push([name,()=>place(plan,at,true)])
   }
   if(!items.length){toast('Add another paragraph or figure first.');return}
-  modal('Move figure','<p>Move one block at a time, or drag Move to a line between paragraphs.</p>',items)
+  modal('Move figure','<p>Drag Move to a horizontal line for a separate row or to a figure’s left or right edge to pair them.</p>',items)
  }
  // CodeMirror renders only nearby figures. Its document geometry still
  // supplies the boundaries of distant paragraphs while the page scrolls.
@@ -63,7 +73,7 @@ function figureMover(view,parent,current){
  }
  function begin(e,box,button){
   if(e.button!==0||!e.isPrimary||stop||(!button&&e.pointerType!=='mouse'))return;
-  const plan=layout(box);if(!plan||plan.blocks.length<2)return;
+  const plan=layout(box);if(!plan||(!button&&!plan.partner&&plan.blocks.length<2))return;
   if(!button)e.preventDefault();
   const {pointerId,clientX:x0,clientY:y0}=e;
   const controller=new AbortController(),options={capture:true,signal:controller.signal};
@@ -73,6 +83,32 @@ function figureMover(view,parent,current){
   marker.setAttribute('aria-hidden','true');chip.setAttribute('aria-hidden','true');
   chip.textContent=plan.item.alt||'Move figure';
   let x=x0,y=y0,started=false,frame=0,last=0;
+  // Target the outside quarters of a standalone figure. Its centre and
+  // the surrounding paragraphs keep the usual vertical reorder behaviour.
+  function sideTarget(min,max){
+   for(const target of parent.querySelectorAll('.writeMedia')){
+    if(target===box)continue;
+    const rect=target.getBoundingClientRect();
+    if(y<rect.top||y>rect.bottom||x<rect.left-8||x>rect.right+8)continue;
+    const other=current(target,plan.figures);
+    if(!other||other.from===plan.item.from)continue;
+    const same=other.rowStart===plan.item.rowStart;
+    if(other.split&&!same)continue;
+    const frame=target.querySelector('.figureFrame').getBoundingClientRect();
+    if(y<frame.top||y>frame.bottom)continue;
+    const side=same?other.side:x<frame.left+frame.width*.25?0:x>frame.right-frame.width*.25?1:null;
+    if(side===null)return;
+    const edge=side?frame.right:frame.left;
+    marker.classList.add('beside');marker.hidden=false;
+    marker.style.left=edge+'px';marker.style.width='2px';
+    marker.style.top=Math.max(min+4,frame.top)+'px';
+    marker.style.height=Math.max(2,Math.min(max-4,frame.bottom)-Math.max(min+4,frame.top))+'px';
+    const hint=same?'Swap sides':side?'Place right':'Place left';
+    if(chip.textContent!==hint)chip.textContent=hint;
+    chip.classList.remove('dim');
+    return same?'swap':{target:other.from,side}
+   }
+  }
   function paint(time){
    const row=parent.getBoundingClientRect();
    const top=$('workspace').getBoundingClientRect().top;
@@ -90,8 +126,12 @@ function figureMover(view,parent,current){
     }
     last=time
    }
+   const beside=inside&&sideTarget(min,max);
+   if(beside)return beside;
+   marker.classList.remove('beside');marker.style.height='';
+   if(chip.textContent!==(plan.item.alt||'Move figure'))chip.textContent=plan.item.alt||'Move figure';
    const {slot,line}=destination(plan.blocks,y);
-   const valid=inside&&y>=row.top-20&&y<=row.bottom+20&&slot!==plan.index&&slot!==plan.index+1;
+   const valid=inside&&y>=row.top-20&&y<=row.bottom+20&&(plan.partner||slot!==plan.index&&slot!==plan.index+1);
    marker.hidden=!valid;
    marker.style.left=row.left+'px';marker.style.width=row.width+'px';marker.style.top=Math.max(min+5,Math.min(max-5,line))+'px';
    chip.classList.toggle('dim',!valid);
@@ -124,7 +164,8 @@ function figureMover(view,parent,current){
    x=ev.clientX;y=ev.clientY;
    const at=started?paint():null;
    cancel();
-   if(at!==null)place(plan,at,false)
+   if(at!==null)place(plan,at,false);
+   else if(!started&&button&&ev.pointerType==='touch')menu(box)
   }
   document.addEventListener('pointermove',move,options);
   document.addEventListener('pointerup',release,options);
@@ -137,9 +178,12 @@ function figureMover(view,parent,current){
   const grip=document.createElement('button');
   grip.className='moveFigure';grip.textContent='Move';
   grip.setAttribute('aria-label','Move figure');grip.setAttribute('aria-haspopup','dialog');
-  grip.title='Drag to move · Click for options · Arrow keys to move one block';
+  grip.title='Drag to move or pair · Click for options · Arrow keys to move';
   grip.onpointerdown=e=>begin(e,box,true);
-  grip.onclick=()=>menu(box);
+  // A browser may suppress the click immediately after a canvas gesture.
+  // Handle touch taps at pointer release and suppress their synthetic click.
+  grip.addEventListener('touchend',e=>{if(e.cancelable)e.preventDefault()},{passive:false});
+  grip.onclick=()=>{if(!$('modal').open)menu(box)};
   grip.onkeydown=e=>{
    if(!['ArrowUp','ArrowDown','Home','End'].includes(e.key))return;
    e.preventDefault();e.stopPropagation();

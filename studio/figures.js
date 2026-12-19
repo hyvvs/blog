@@ -15,22 +15,19 @@ function writingFigures(body,lexer,blocks){
   if(blocks&&block.type!=='space'&&block.raw.trim()){
    blocks.push({from,to:from+block.raw.replace(/\n+$/,'').length})
   }
-  const figure=figureParagraph(block);
-  if(!figure)continue;
-  const {image:{href,text,raw:source},width}=figure;
-  const raw=block.raw.trimEnd();
-  if(source.includes('\n')||(!width&&raw!==source))continue;
-  let kind,src='';
-  if(href==='simulation:wave')kind='wave';
-  else if(href==='simulation:knot')kind='knot';
-  else if(/^media:images\/[\w.-]+\.(glb|mp4|webm)$/i.test(href)){
-   kind=/\.glb$/i.test(href)?'model':'video';src='/'+href.slice(6)
-  }else if(/^images\/[\w.-]+\.(avif|gif|png|jpe?g|webp)$/i.test(href)){
-   kind='image';src='/'+href
-  }else if(/^https:\/\//.test(href)||/^\/samples\/[a-z0-9-]+\.jpg$/.test(href)){
-   kind='image';src=href
-  }else continue;
-  figures.push({from,to:from+raw.length,raw,source,width,kind,src,alt:text})
+  const raw=block.raw.trimEnd(),rowEnd=from+raw.length;
+  const pair=figurePair(block);
+  const single=!pair&&figureParagraph(block);
+  if(!pair&&!single)continue;
+  const cells=pair?.cells||[{...single,raw}];
+  for(const [side,cell] of cells.entries()){
+   const {image:{href,text,raw:source},width,raw}=cell;
+   const media=figureSource(href);
+   if(!media||source.includes('\n')||(!width&&raw!==source))continue;
+   const start=side?rowEnd-raw.length:from;
+   figures.push({from:start,to:start+raw.length,raw,source,width,...media,alt:text,
+    rowStart:from,rowEnd,side,split:pair?.split})
+  }
  }
  return figures
 }
@@ -63,37 +60,63 @@ function figureLocations(body,position,lexer){
  const figures=writingFigures(body,lexer,blocks);
  const item=figures.find(f=>f.from===position);
  if(!item)return null;
- const index=blocks.findIndex(b=>b.from===position);
- return {body,blocks,figures,item,index}
+ const index=blocks.findIndex(b=>b.from===item.rowStart);
+ const partner=item.split&&figures.find(f=>f.rowStart===item.rowStart&&f!==item);
+ return {body,blocks,figures,item,index,partner}
 }
-function moveFigure(layout,slot,lexer){
- const {body,blocks,figures,item,index}=layout;
- if(!Number.isInteger(slot)||slot<0||slot>blocks.length||slot===index||slot===index+1)return null;
- const last=blocks.at(-1),at=blocks[slot]?.from??last.to;
- // Carry just one separator with the figure. Preserve extra spacing, link
- // definitions and the original text of every other block.
- let {from,to}=item;
- const after=body.slice(to,to+2).match(/^\n{1,2}/)?.[0].length||0;
- const before=body.slice(Math.max(0,from-2),from).match(/\n{1,2}$/)?.[0].length||0;
- if(index<blocks.length-1&&after)to+=after;
- else from-=before;
- const left=at===0||body.slice(0,at).endsWith('\n\n')?'':body[at-1]==='\n'?'\n':'\n\n';
- const tail=body.slice(at);
- const right=!tail.trim()||tail.startsWith('\n\n')?'':tail.startsWith('\n')?'\n':'\n\n';
- const insert=left+item.raw+right;
- const changes=[{from,to,insert:''},{from:at,to:at,insert}].sort((a,b)=>a.from-b.from);
- const [a,b]=changes;
- const next=body.slice(0,a.from)+a.insert+body.slice(a.to,b.from)+b.insert+body.slice(b.to);
- if(next===body)return null;
- const start=at+left.length-(at>to?to-from:0);
- // Reject ambiguous moves, e.g. after an unfinished code fence, rather
- // than silently hiding a figure or interpreting a code sample as one.
- const check=writingFigures(next,lexer);
- const expected=figures.filter(f=>f!==item).map(f=>f.raw);
- const moved=check.find(f=>f.from===start);
- const others=check.filter(f=>f!==moved);
- if(moved?.raw!==item.raw||check.length!==figures.length||others.some((f,i)=>f.raw!==expected[i])){
-  throw Error('Choose a different position. Check for an unfinished Markdown block.')
+function pairSeparator(split){
+ if(!Number.isInteger(split)||split<30||split>70)throw Error('Use a whole percentage from 30 to 70.');
+ return ' {split='+split+'} '
+}
+function moveFigure(plan,slot,lexer){
+ const {body,blocks,figures,item,index,partner}=plan;
+ const {rowStart:from,rowEnd:to}=item;
+ // Verify the exact moved occurrence and every remaining figure after
+ // reparsing. Refuse ambiguous destinations such as unfinished code fences.
+ function finish(changes,start){
+  changes.sort((a,b)=>a.from-b.from);
+  const next=changes.reduceRight((s,c)=>s.slice(0,c.from)+c.insert+s.slice(c.to),body);
+  if(next===body)return null;
+  const check=writingFigures(next,lexer);
+  const moved=check.find(f=>f.from===start);
+  const expected=figures.filter(f=>f!==item);
+  if(moved?.raw!==item.raw||check.length!==figures.length||
+     check.filter(f=>f!==moved).some((f,i)=>f.raw!==expected[i].raw)){
+   throw Error('Choose a different position. Check for an unfinished Markdown block.')
+  }
+  return {changes,start,end:moved.rowEnd}
  }
- return {changes,start}
+ if(partner&&(slot==='swap'||slot==='separate'||slot===index||slot===index+1)){
+  const first=slot==='swap'?item.side===1:slot==='separate'?item.side===0:slot===index;
+  const gap=slot==='swap'?pairSeparator(item.split):'\n\n';
+  const insert=first?item.raw+gap+partner.raw:partner.raw+gap+item.raw;
+  return finish([{from,to,insert}],first?from:from+partner.raw.length+gap.length)
+ }
+ const pair=typeof slot==='object'&&slot!==null;
+ const target=pair&&figures.find(f=>f.from===slot.target);
+ if(pair){
+  if(!target||target===item||target.split||![0,1].includes(slot.side))return null
+ }else if(!Number.isInteger(slot)||slot<0||slot>blocks.length||slot===index||slot===index+1)return null;
+ const at=pair?target.from:(blocks[slot]?.from??blocks.at(-1).to);
+ // Moving one cell out of a pair restores its neighbour in place. A
+ // standalone figure takes one separator with it, leaving extra space intact.
+ const remove={from,to,insert:partner?partner.raw:''};
+ if(!partner){
+  const after=body.slice(to,to+2).match(/^\n{1,2}/)?.[0].length||0;
+  const before=body.slice(Math.max(0,from-2),from).match(/\n{1,2}$/)?.[0].length||0;
+  if(index<blocks.length-1&&after)remove.to+=after;
+  else remove.from-=before
+ }
+ let left='',right='';
+ if(pair){
+  if(slot.side)left=target.raw+pairSeparator(50);
+  else right=pairSeparator(50)+target.raw
+ }else{
+  left=at===0||body.slice(0,at).endsWith('\n\n')?'':body[at-1]==='\n'?'\n':'\n\n';
+  const tail=body.slice(at);
+  right=!tail.trim()||tail.startsWith('\n\n')?'':tail.startsWith('\n')?'\n':'\n\n'
+ }
+ const add={from:at,to:pair?target.to:at,insert:left+item.raw+right};
+ const start=at+left.length+(at>=remove.to?remove.insert.length-(remove.to-remove.from):0);
+ return finish([remove,add],start)
 }

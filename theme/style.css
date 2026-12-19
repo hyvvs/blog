@@ -93,6 +93,11 @@ dialog{background:#0b0b0c;color:#eee;width:min(550px,94%);border:1px solid #555;
 #prose .sizedFigure .inlineStage{max-height:none}
 #prose .inlineMedia{margin:1.55em 0 1.8em;max-width:100%}
 #prose .inlineMedia:first-child{margin-top:0}
+#prose .figurePair{margin:1.55em 0 1.8em}
+#prose .figurePair:first-child{margin-top:0}
+#prose .pairCell :is(.inlineMedia,img,p){margin-block:0}
+#prose .pairCell .inlineControls{gap:6px 12px}
+#prose .pairCell .inlineControls button{max-width:100%;overflow-wrap:anywhere}
 .inlineMedia:not(.mounted){padding-bottom:var(--controls-height,46px)}
 .inlineStage{position:relative;isolation:isolate;width:100%;aspect-ratio:1200/680;max-height:70svh;background:#000;overflow:hidden}
 .inlineMedia figcaption{font-size:clamp(11px,1cqw,15px);padding-top:1em;text-transform:none;letter-spacing:.01em;overflow-wrap:anywhere}
