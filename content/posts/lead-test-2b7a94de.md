@@ -5,8 +5,8 @@ collection: "Lab"
 slug: "lead-test-2b7a94de"
 draft: false
 summary: "This temporary article checks how After Hours displays different kinds of lead media."
-image: "images/02d64047-a07b-4fd1-9a5e-883feb93768b.png"
-alt: "Three coordinate traces of a trefoil knot"
+image: "images/1415abbb-cbfd-4955-afff-334606ecdd21.gif"
+alt: "Rotating wireframe trefoil"
 ---
 
 ## Publishing check
