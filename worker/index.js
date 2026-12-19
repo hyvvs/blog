@@ -77,6 +77,7 @@ async function handle(request,storage,authorized,local=false,github=null,example
   if(!authorized)return result('Owner sign-in required.','text/plain',403);
   if(path==='studio')return Response.redirect(u.origin+'/studio/',302);
   if(path==='studio/')return result(studio,'text/html; charset=utf-8');
+  if(path==='studio/writer.js')return result(writerSource,fileType(path));
   if(path==='api/media'&&storage.media&&request.method==='GET'){
    const page=await storage.media(u.searchParams.get('cursor')||undefined);
    return dataResponse(page)

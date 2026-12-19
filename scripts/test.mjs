@@ -480,3 +480,46 @@ test('Sandboxed Studio preview carries its own fonts, CSS and reader without aut
  assert.ok(!editor.includes('allow-same-origin'));assert.ok(editor.includes('event.source!==frame.contentWindow'));
  for(const [,script] of html.matchAll(/<script>([\s\S]*?)<\/script>/g))new Function(script)
 });
+
+function writerTools(){
+ const mod={exports:{}};
+ new Function('module','exports',read('vendor/marked.min.js'))(mod,mod.exports);
+ const {writingFigures,changeDescription}=new Function(read('studio/figures.js')+'\nreturn {writingFigures,changeDescription}')();
+ return {scan:s=>writingFigures(s,mod.exports.lexer),changeDescription}
+}
+test('Write shows media from actual paragraphs with original document offsets',()=>{
+ const {scan}=writerTools();
+ const raw=['[fig]: images/p.png','## A curve','![Graph][fig]','![Loop](images/knot.gif "Title")',
+  '![Model](media:images/curve.glb)','![Animation](media:images/film.webm)','![Video](media:images/film.mp4)',
+  '![Standing waves](simulation:wave)','![Torus knot](simulation:knot)','![Torus knot](simulation:knot)'].join('\n\n');
+ const figures=scan(raw);
+ assert.deepEqual(figures.map(f=>f.kind),['image','image','model','video','video','wave','knot','knot']);
+ for(const f of figures)assert.equal(raw.slice(f.from,f.to),f.raw);
+ assert.notEqual(figures[6].from,figures[7].from);
+ const reader=lib.transform({entries:[{...sample,body:raw,draft:false}]},'/').posts[0];
+ assert.deepEqual(figures.slice(2).map(f=>f.kind),reader.figures.map(f=>f.kind));
+ assert.deepEqual(scan(['An inline link ![File](images/a.gif) in text.','~~~\n![Model](media:images/a.glb)\n~~~',
+  '    ![A](simulation:wave)','![Unknown](simulation:other)','![File](media:other.glb)',
+  '![File](media:images/../foo.glb)','![X](javascript:test)','![Part](images/a.png'].join('\n\n')),[])
+});
+test('Editing descriptions preserves titles, reference definitions and escaped brackets',()=>{
+ const {scan,changeDescription}=writerTools();
+ const text='View [1] and right ]';
+ const changed=changeDescription('![View](images/p.png "Study")',text);
+ assert.ok(changed.endsWith('(images/p.png "Study")'));
+ assert.equal(scan(changed)[0].alt,text);
+ assert.equal(changeDescription(changed,'New'),'![New](images/p.png "Study")');
+ for(const raw of ['![A]','![A][]','![Other][A]'])assert.equal(changeDescription(raw,'B'),'![B][A]')
+});
+test('The visual editing bundle stays in the authorized Studio and out of public resources',async t=>{
+ const {db}=temporary(t),url='studio/writer.js';
+ assert.equal((await lib.handle(request(url),db,false)).status,403);
+ const r=await lib.handle(request(url),db,true);
+ assert.equal(r.status,200);assert.match(r.headers.get('Content-Type'),/javascript/);
+ const source=await r.text();new Function(source);
+ for(const name of ['createWriter','paintStanding','createLead','writingFigures'])assert.ok(source.includes('function '+name+'('));
+ assert.ok(!Object.keys(lib.resources).some(k=>/writer|codemirror/.test(k)));
+ const html=await (await lib.handle(request('studio/'),db,true)).text();
+ assert.match(html,/src="\/studio\/writer.js"/);
+ assert.ok(html.includes('id="bodyField"')&&html.includes('id="markup"'))
+});

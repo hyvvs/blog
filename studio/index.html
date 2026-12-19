@@ -43,6 +43,37 @@ dialog{background:#101112;color:#f5f5f5;border:1px solid #414346;width:min(92%,5
 #msg li{margin:8px 0;font-size:15px;overflow-wrap:anywhere}
 #msg ol{padding-left:20px}
 .leadChoice:first-child{margin-top:20px}#buttons:empty{display:none}.leadChoice{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;border-top:1px solid var(--hair);padding:16px 10px;font-size:19px;letter-spacing:-.03em}.leadChoice small{text-align:right;max-width:60%;font-size:10px}.leadChoice:last-of-type{border-bottom:1px solid var(--hair)}.leadChoice:hover,.leadChoice:focus-visible{background:#eee;color:#080909}.leadChoice:is(:hover,:focus-visible) small{color:#333}#attach video{width:100%;height:86px;object-fit:contain}#attach{text-align:center}#attach .cap{color:#ccc;line-height:1.55}.leadHint{font-size:14px;color:#b1b2b4;line-height:1.5}
+.tabs #markup{font:400 11px/1.5 Mono,monospace;text-transform:uppercase;letter-spacing:.062em;color:var(--muted);margin-left:auto;padding:5px 0 5px 6px}
+.tabs #markup:hover{color:white;background:transparent;text-decoration:underline;text-underline-offset:4px}
+#markup:not([hidden])+small{display:none}
+#writing{padding:22px 0 18px;min-height:298px;font:400 16px/1.75 Mono,monospace;letter-spacing:-.025em;cursor:text}
+#writing .cm-editor{outline:0}
+#writing .cm-scroller{font:inherit;overflow:visible}
+#writing .cm-content{padding:0;caret-color:#eee;min-height:258px}
+#writing .cm-line{padding:0}
+#writing .cm-line:has(.cm-placeholder){overflow:clip}
+#writing .cm-placeholder{color:#85888b}
+#writing .cm-content ::selection{background:#465361;color:white}
+#writing .writeMedia{cursor:auto;white-space:normal;letter-spacing:normal;line-height:1.35;overflow-anchor:none}
+.writeMedia figure{margin:0;width:100%}
+.writeMedia img{display:block;max-height:70svh;max-width:100%;margin:auto}
+.writeMedia .inlineStage{position:relative;isolation:isolate;width:100%;aspect-ratio:1200/680;max-height:70svh;overflow:hidden;background:black}
+.writeMedia .rich{height:100%;display:grid;place-items:center}
+.writeMedia .rich :is(canvas,video){position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
+.writeMedia .rich .live{cursor:grab;touch-action:none}
+.writeMedia .rich .live:focus-visible{outline:1px solid #afdfff;outline-offset:-3px}
+.writeMedia .rich small{position:relative}
+.writeMedia .mediaError{color:#bbb;text-align:center;max-width:80%;font-size:14px}
+.writeMedia figcaption{display:flex;justify-content:space-between;align-items:baseline;color:#c3c4c6;font:12px/1.5 Mono,monospace;padding-top:10px;gap:14px}
+.writeMedia figcaption button:first-child{overflow-wrap:anywhere}
+.writeMedia figcaption button+button{font:13px Grotesk;color:#bbb;padding:4px 0 4px 8px}
+.writeMedia .inlineControls{display:flex;align-items:center;gap:8px 18px;flex-wrap:wrap;padding-top:8px}
+.writeMedia .inlineControls button{font:13px Mono;min-height:32px;border-bottom:1px solid #777;padding-bottom:6px}
+.writeMedia .inlineControls button[aria-label]{font-size:19px;min-width:32px;text-align:center}
+.writeMedia .inlineMedia:not(.mounted){padding-bottom:var(--controls-height,40px)}
+@media(pointer:coarse){.writeMedia .rich .live{touch-action:pan-y pinch-zoom}}
+@media(max-width:850px){#writing{font-size:14px}}
+@media(max-width:685px){#writing{font-size:15px}.tabs #markup{font-size:10px}.writeMedia .inlineControls{gap:6px 12px}}
 </style>
 <div class="top"><div class="brand"><i class="slash"></i><span id="brandname">After Hours</span><small>Editor</small><button id="showRail">Posts +</button></div><div class="switch"><button id="write" class="on">Write</button><button id="view">Preview</button></div><div class="actions"><button id="backups">Backup</button><button id="export" class="light">Save post</button></div></div>
 <div class="work" id="workspace">
@@ -56,7 +87,8 @@ dialog{background:#101112;color:#f5f5f5;border:1px solid #414346;width:min(92%,5
 <label><span class="cap">Status</span><select id="status"><option>Draft</option><option>Published</option></select></label>
 </div>
 <div class="lead"><div><button id="attach" aria-label="Change lead image or media" aria-haspopup="dialog"></button><button id="remove">Remove</button></div><textarea id="intro" rows="3" placeholder="Optional introduction. Leave blank to use an excerpt." aria-label="Introduction" maxlength="350"></textarea></div>
-<div class="tabs"><button data-kind="h">Heading</button><button data-kind="b"><b>Bold</b></button><button data-kind="code">Code</button><button data-kind="table">Table</button><button id="inside" aria-haspopup="dialog" title="Insert an image, animation, 3D model or simulation">+ Image</button><small>Markdown</small></div>
+<div class="tabs"><button data-kind="h">Heading</button><button data-kind="b"><b>Bold</b></button><button data-kind="code">Code</button><button data-kind="table">Table</button><button id="inside" aria-haspopup="dialog" title="Insert an image, animation, 3D model or simulation">+ Image</button><button hidden id="markup">Markdown</button><small>Markdown</small></div>
+<div id="writing" hidden></div>
 <textarea id="bodyField" aria-label="Body in Markdown" spellcheck="false" placeholder="Start writing here…" rows="8"></textarea>
 <details id="extras"><summary>Post link, image description &amp; margin note</summary>
 <label><span class="cap">Post link</span><input id="slug" placeholder="Generated on first save"></label>
@@ -70,5 +102,5 @@ dialog{background:#101112;color:#f5f5f5;border:1px solid #414346;width:min(92%,5
 <dialog id="modal"><div class="h"><h2 id="heading"></h2><button id="close" aria-label="Close dialog">Close ×</button></div><div id="msg"></div><div id="buttons" class="actions"></div></dialog>
 <div id="toast" role="status" hidden></div>
 <script>@@zip@@
-</script><script>@@logic@@
+</script><script src="/studio/writer.js"></script><script>@@logic@@
 </script></html>

@@ -63,7 +63,21 @@ function rows(){
  }
  $('items').replaceChildren(frag)
 }
-function resize(){for(const id of ['titleField','bodyField']){const el=$(id);el.style.height='auto';el.style.height=el.scrollHeight+3+'px'}}
+// The original textarea remains a plain Markdown fallback if the optional
+// editor bundle cannot load, and a synchronized source for toolbar actions.
+let writer;
+try{
+ writer=createWriter($('writing'),$('bodyField'),$('markup'),body=>{post.body=body;change()})
+}catch{
+ $('bodyField').hidden=false;$('writing').hidden=$('markup').hidden=true;
+ toast('Media view unavailable. You can still write in Markdown.')
+}
+function resize(){
+ for(const id of writer?['titleField']:['titleField','bodyField']){
+  const el=$(id);el.style.height='auto';el.style.height=el.scrollHeight+3+'px'
+ }
+ writer?.measure()
+}
 function thumb(){
  const el=$('attach');el.replaceChildren();
  if(post.image){const im=new Image();im.src=photo(post.image);im.alt='Lead image';el.append(im)}
@@ -83,7 +97,7 @@ function load(p){
  for(const [key,id] of Object.entries(fields))$(id).value=p[key]||'';$('slug').disabled=!!p.original;
  $('group').selectedIndex=p.g;$('status').selectedIndex=p.draft?0:1;$('status').disabled=!!p.sample;
  $('extras').open=false;$('erase').hidden=!p.original;$('md').hidden=!!p.sample;
- $('editor').scrollTop=0;window.scrollTo(0,0);rows();resize();thumb();saveLabel()
+ writer?.reset();$('editor').scrollTop=0;window.scrollTo(0,0);rows();resize();thumb();saveLabel()
 }
 function create(){if(!canLeave())return;const p=entry();load(p);$('titleField').focus()}
 
@@ -100,24 +114,29 @@ for(const [k,id] of Object.entries(fields)){
 $('slug').onchange=()=>{if(post.sample)return;post.slug=slugify(post.slug)||autoSlug(post);$('slug').value=post.slug;change()};
 $('group').onchange=()=>{post.g=$('group').selectedIndex;change()};
 $('status').onchange=()=>{post.draft=$('status').selectedIndex===0;if(!post.slug&&!post.draft&&post.name.trim()){post.slug=autoSlug(post);$('slug').value=post.slug}change()};
-function insert(str){
- const el=$('bodyField');el.setRangeText(str,el.selectionStart,el.selectionEnd,'end');post.body=el.value;change();el.focus()
+function selection(){
+ const el=$('bodyField');
+ return writer?writer.select():{start:el.selectionStart,end:el.selectionEnd}
+}
+function replaceBody(start,end,str){
+ if(writer)return writer.replace(start,end,str);
+ const el=$('bodyField');el.setRangeText(str,start,end,'end');post.body=el.value;change();el.focus()
 }
 for(const b of document.querySelectorAll('[data-kind]'))b.onclick=()=>{
- const el=$('bodyField'),t=el.value.slice(el.selectionStart,el.selectionEnd),fence=String.fromCharCode(96).repeat(3);
- insert({h:'\n\n## '+(t||'Heading')+'\n\n',b:'**'+(t||'bold')+'**',code:'\n\n'+fence+'js\n'+(t||'// code')+'\n'+fence+'\n\n',table:'\n\n| Method | Result |\n| --- | ---: |\n| A | 1 |\n| B | 2 |\n\n'}[b.dataset.kind])
+ const {start,end}=selection(),t=$('bodyField').value.slice(start,end),fence=String.fromCharCode(96).repeat(3);
+ replaceBody(start,end,{h:'\n\n## '+(t||'Heading')+'\n\n',b:'**'+(t||'bold')+'**',code:'\n\n'+fence+'js\n'+(t||'// code')+'\n'+fence+'\n\n',table:'\n\n| Method | Result |\n| --- | ---: |\n| A | 1 |\n| B | 2 |\n\n'}[b.dataset.kind])
 };
 
 // Remember the position before the native picker takes focus. Insert a block
 // after any surrounding figure or link, never over a selection or in its URL.
 function insertionPoint(){
  const el=$('bodyField');
- return {target:post,body:el.value,end:el.selectionEnd}
+ return {target:post,body:el.value,end:selection().end}
 }
 function insertFigure(point,path){
  if(point.target!==post)return;
  const el=$('bodyField'),body=el.value;
- let at=body===point.body?point.end:el.selectionEnd;
+ let at=body===point.body?point.end:selection().end;
  const links=/!?\[(?:\\.|[^\]\\\n])*\](?:\((?:\\.|[^()\\\n]|\([^()\n]*\))*\)|\[[^\]\n]*\])/g;
  for(const match of body.matchAll(links)){
   const end=match.index+match[0].length;
@@ -130,7 +149,7 @@ function insertFigure(point,path){
  const left=before&&!before.endsWith('\n\n')?(before.endsWith('\n')?'\n':'\n\n'):'';
  const right=after.startsWith('\n\n')?'':after.startsWith('\n')?'\n':'\n\n';
  const block=left+'!['+label+']('+src+')'+right;
- el.setRangeText(block,at,at,'end');post.body=el.value;change();el.focus()
+ replaceBody(at,at,block)
 }
 function offerRepair(){
  // Only recognize the old picker's exact placeholder nested in another
@@ -139,7 +158,7 @@ function offerRepair(){
  const fixed=post.body.replace(split,(_,start,inner,end,path)=>'!['+start.trimEnd()+' '+end.trimStart()+']('+path+')\n\n'+inner);
  if(fixed===post.body)return false;
  modal('Split image description','<p>An image was inserted inside another image’s description. Rejoin the description and place the new image directly below it? You can review the change in Write before saving.</p>',[
-  ['Repair and preview',()=>{post.body=$('bodyField').value=fixed;change();preview(false)}],
+  ['Repair and preview',()=>{replaceBody(0,post.body.length,fixed);preview(false)}],
   ['Preview as written',()=>preview(false)]
  ]);
  return true
@@ -162,7 +181,7 @@ function chooseLead(simulation=false,point=null){
   ['model','3D model','GLB'],
   ['simulation','Interactive','Waves · torus knot']
  ];
- const help=simulation?'Choose a built-in simulation. Open Preview to interact with it.':'Up to 15 MB per file. Videos loop silently. Use a self-contained GLB with embedded textures.';
+ const help=simulation?(point?'Choose a simulation to use in your article.':'Choose a built-in simulation. Open Preview to interact with it.'):'Up to 15 MB per file. Videos loop silently. Use a self-contained GLB with embedded textures.';
  modal(simulation?'Interactive simulation':point?'Inline media':'Lead image',rows.map(([key,title,detail])=>'<button class="leadChoice" data-lead="'+key+'"><span>'+title+'</span><small>'+detail+'</small></button>').join('')+'<p class="leadHint">'+help+'</p>',simulation?[[point?'← Inline options':'← Lead options',()=>{chooseLead(false,point);return false}]]:[]);
  for(const b of $('msg').querySelectorAll('[data-lead]'))b.onclick=()=>{
   const key=b.dataset.lead;
@@ -526,7 +545,7 @@ function manage(){
  modal('Markdown & backups','<p>Download published Markdown and media to your repository’s content folder. A private backup includes drafts and the profile. Hosted backups also include unused uploads. Keep it outside Git. Save your changes first.</p>',[...(!local?[['Uploaded media',()=>browseMedia().catch(trouble)]]:[]),['Published ZIP',()=>backup(false).catch(trouble)],['Private backup',()=>backup(true).catch(trouble)],['Import Markdown, ZIP or editor JSON',()=>{if(canLeave()){$('restore').value='';$('restore').click()}}]])
 }
 $('backups').onclick=$('manage').onclick=manage;
-$('how').onclick=()=>modal('After Hours','<p>Set your author profile once. Choose New, write in Markdown and preview. Save as a draft or select Published and save to put the post on the index. Changing a published post to Draft takes it offline.</p><p>Choose an image, animation, 3D model or interactive simulation for your lead, or leave it empty. Use + Image to insert images, animations, models or simulations between paragraphs.</p><p>'+(local?'This editor writes to your local checkout. Commit and push content to update GitHub.':'Choose Connect GitHub once to publish directly to hyvvs/blog. Published posts are public on GitHub. Drafts and examples stay here. <a target="_top" href="/cdn-cgi/access/logout">Sign out of Studio</a>')+'</p>',[['Close',()=>{}]]);
+$('how').onclick=()=>modal('After Hours','<p>Set your author profile once. Choose New, write in Markdown and preview. Save as a draft or select Published and save to put the post on the index. Changing a published post to Draft takes it offline.</p><p>Choose an image, animation, 3D model or interactive simulation for your lead, or leave it empty. Use + Image to add figures between paragraphs. In Write, use Edit for the description or removal, and Markdown to see the source.</p><p>'+(local?'This editor writes to your local checkout. Commit and push content to update GitHub.':'Choose Connect GitHub once to publish directly to hyvvs/blog. Published posts are public on GitHub. Drafts and examples stay here. <a target="_top" href="/cdn-cgi/access/logout">Sign out of Studio</a>')+'</p>',[['Close',()=>{}]]);
 $('git').onclick=async()=>{
  if(dirty){toast('Save your current post before reviewing Git changes.');return}
  const requestGit=async action=>(await api('/api/git',action)).json();

@@ -6,18 +6,6 @@ let active='',depth=0,angle=-.48,tilt=.43,mode=2,paused=reduce.matches,time=0,dr
 const cv=document.createElement('canvas'),ctx=cv.getContext('2d');cv.width=1200;cv.height=680;cv.setAttribute('aria-label','A three-dimensional point lattice oscillating in standing waves');
 vis.wave=document.createElement('div');vis.wave.className='layer';cv.className='live';vis.wave.append(cv);
 function renderWave(){paintStanding(ctx,angle,tilt,mode,time)}
-function paintStanding(ctx,angle,tilt,mode,time,zoom=1){
- const ca=Math.cos(angle),sa=Math.sin(angle),ct=Math.cos(tilt),st=Math.sin(tilt),amp=110*Math.cos(time);
- ctx.clearRect(0,0,1200,680);
- for(let z=0;z<=88;z++){
- const v=z/88-.5,d=v*700,w=amp*Math.sin((mode+1)*Math.PI*(v+.5));
- ctx.fillStyle='rgba(232,242,250,'+(.45+z/165)+')';
- for(let x=0;x<=110;x++){
- const u=x/110-.5,h=w*Math.sin(mode*Math.PI*(u+.5)),l=u*760;
- const X=ca*l-sa*d,Z=sa*l+ca*d,Y=st*Z-ct*h,k=1850*zoom/(1850-Z*ct-h*st);
- ctx.fillRect(600+k*X,312+k*Y,k*2.15,k*2.15);
- }}
-}
 let last=0;
 function wave(t){if(active==='wave'&&!paused&&!document.hidden&&t-last>30){time+=Math.min(.06,(t-last)*.00115);last=t;renderWave()}requestAnimationFrame(wave)}
 requestAnimationFrame(wave);

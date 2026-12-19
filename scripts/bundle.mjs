@@ -10,6 +10,11 @@ export function bundle(embedded=false){
   files['assets/'+file]={text:fs.readFileSync(path.join(root,'theme',file),bin?'base64':'utf8'),bin};
  }
  for(const name of ['model.js','three-LICENSE.txt'])files['assets/'+name]={text:read('vendor/'+name),bin:false};
+ // Keep Studio tools out of the Pages asset manifest. Both views use the
+ // same standing-wave renderer, figure controls and Markdown lexer.
+ const waves=read('theme/waves.js');
+ files['assets/app.js'].text=waves+'\n'+files['assets/app.js'].text;
+ const writer=['vendor/codemirror.js','vendor/marked.min.js','theme/waves.js','theme/leads.js','studio/figures.js','studio/writer.js'].map(read).join('\n;\n');
  const samples=JSON.parse(read('examples/posts.json'));
  for(const p of samples){
   const filename=path.join(root,'reference-images',p.slug+'.jpg');
@@ -23,7 +28,7 @@ export function bundle(embedded=false){
  const shell=read('theme/body.html');
  const studio=read('studio/index.html').replace('@@logic@@',()=>read('studio/app.js')).replace('@@zip@@',()=>read('vendor/fflate-index.js'));
  const parser='const parser=(()=>{const module={exports:{}},exports=module.exports;\n'+read('vendor/marked.min.js')+'\n return module.exports;})();';
- return [parser,'const examples='+JSON.stringify(samples)+';', 'const shell='+JSON.stringify(shell)+', studio='+JSON.stringify(studio)+', resources='+JSON.stringify(files)+';','const previewBridge='+JSON.stringify(read('studio/preview.js'))+';',read('worker/engine.js'),read('worker/preview.js'),read('worker/media.js'),read('worker/github.js'),read('worker/access.js'),read('worker/index.js'), embedded?'export default service;':'export {isMedia,validateMedia,handle,publishTree,githubPublisher,fromFiles,applyAction,transform,rss,page,resources,writePost,parsePost,examples,validateEntry,isPublicImage,postImages,publicImages};'].join('\n')
+ return [parser,'const examples='+JSON.stringify(samples)+';', 'const shell='+JSON.stringify(shell)+', studio='+JSON.stringify(studio)+', resources='+JSON.stringify(files)+';','const writerSource='+JSON.stringify(writer)+';','const previewBridge='+JSON.stringify(read('studio/preview.js'))+';',read('worker/engine.js'),read('worker/preview.js'),read('worker/media.js'),read('worker/github.js'),read('worker/access.js'),read('worker/index.js'), embedded?'export default service;':'export {isMedia,validateMedia,handle,publishTree,githubPublisher,fromFiles,applyAction,transform,rss,page,resources,writePost,parsePost,examples,validateEntry,isPublicImage,postImages,publicImages};'].join('\n')
 }
 export async function engine(){
  const src=bundle();return import('data:text/javascript;base64,'+Buffer.from(src).toString('base64'));

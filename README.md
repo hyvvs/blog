@@ -7,7 +7,7 @@ A personal technical journal and portfolio for **hyvvs**. Projects, Writing, Stu
 Open your private Studio bookmark at `/studio/` on the protected Cloudflare Worker. Sign in with the approved Cloudflare account. The application allows one verified email through the Cloudflare identity provider for 24 hours. On a phone, **Posts +** opens the sidebar.
 
 1. Choose **Author profile** and enter the public byline, bio and up to six HTTPS links. Use **Upload photo** to preview a circular portrait. **Change photo** replaces it and **Remove** restores initials. The browser sends a square copy up to 512 pixels wide when you save. The byline and About view share that photo. The site wordmark remains hyvvs. With automatic publishing enabled, **Save profile** commits the profile and photo even before your first article.
-2. Choose **+ New**, a collection and a date. Write Markdown. Choose a lead or use **+ Image** for inline figures. Set the permanent link, image description, margin note and project links before the first save.
+2. Choose **+ New**, a collection and a date. Write Markdown. Choose a lead and use **+ Image** to see media between paragraphs as you type. Set the permanent link, image description, margin note and project links before the first save.
 3. **Save draft** keeps the entry in private storage. Save before closing the tab. **Preview** and **Phone width** show the article in the reader.
 4. Choose **Published** and **Publish**. Studio saves to R2, sends published Markdown and referenced media to GitHub and starts the Pages workflow. Check **GitHub status**. A commit means GitHub accepted the files. **Live on Pages** means the deployed revision matches. Reopen the status to refresh or use **Check Pages builds** to inspect the workflow.
 5. **Update live** keeps the saved slug. To withdraw a post choose **Draft → Unpublish**. **Delete post** removes the saved entry. Both remove formerly live writing from the next successful build. Previously public files remain in Git history, caches and any copies already made.
@@ -37,20 +37,33 @@ Click **+ Lead image** next to the introduction. On a saved post, click its curr
 - **Reuse** — Choose **Markdown & backups → Uploaded media** to download a file, see its uses or reuse it as a lead. Choose **Insert figure** to place any supported upload inside the article. A private ZIP includes hosted uploads, even unused ones. On import, select the unused-files option if you want those too. Models and videos cannot travel inside a Markdown-only download. Use a ZIP to move the files.
 - **Privacy** — Publish only media you can share publicly. Git history retains previous uploads. Inspect the original files for authoring metadata, audio and embedded resources before publishing.
 
+## Seeing figures while you write
+
+**Write** shows a figure where it sits between your paragraphs. You can keep typing above or below it, drag a model, change a simulation or pause a video. These controls affect your current view only. Playing a video or turning a model leaves the post unchanged.
+
+1. Place your cursor between paragraphs and choose **+ Image**. Pick a file or a built-in simulation. Wait for the upload to finish, then continue writing below the figure.
+2. Click the description below a figure or choose **Edit**. Enter a description and choose **Apply**. For an image this becomes its alternative text. For a model, video or simulation it also appears as the caption.
+3. To remove an occurrence, choose **Edit → Remove figure**. The private upload and any other copies stay available. Undo with **Ctrl+Z** on Windows or **⌘Z** on Mac.
+4. Choose **Markdown** at the right of the toolbar to see the underlying text. Cut and paste a whole figure line to move it. Keep a blank line on each side. Choose **Show media** to return to the visual view.
+
+Studio shows standalone figures in existing drafts automatically. Code samples and images mixed into a sentence stay as text in Write. To display one of those images as a figure, put its Markdown on a separate line between blank lines. If Studio opens in plain Markdown after a connection problem, you can still write and save. Save or download your work before refreshing.
+
+**Preview** still shows the finished article and its phone layout. Use **Download Markdown ↓** to save the current text, including unsaved edits. Use **Save draft** followed by **Private backup** to include the media files.
+
 ## Adding media inside an article
 
 Place the cursor between paragraphs and click **+ Image** in the writing toolbar. The **Inline media** dialog uses the same four choices as the lead. Repeat as often as you need. Adding a figure leaves the lead unchanged.
 
 | Choice | What to do |
 | --- | --- |
-| Image | Choose a JPEG, PNG, WebP or AVIF. Replace “Describe the image” in brackets with a useful description. Readers can enlarge the image. |
+| Image | Choose a JPEG, PNG, WebP or AVIF. Choose **Edit** and replace “Describe the image” with a useful description. Readers can enlarge the image. |
 | Animation | Choose a GIF, animated WebP, MP4 or WebM. Video loops muted and has its own Play or Pause control. |
 | 3D model | Choose a self-contained GLB with embedded textures. Drag to turn it and use the zoom or reset buttons. |
 | Interactive | Pick **Standing waves** or **Torus knot**. Each copy has its own view, pause state and mode controls. |
 
-Keep a blank line above and below each interactive figure. Change the words inside the square brackets to edit its caption. Leave the address in parentheses intact. To move a figure, cut and paste the whole line between paragraphs. To remove it, delete that line. To use the same upload twice, choose **Markdown & backups → Uploaded media → Insert figure** at the second position. Each copy can be controlled independently.
+To use the same upload twice, choose **Markdown & backups → Uploaded media → Insert figure** at the second position. Each copy can be controlled independently.
 
-If the cursor is inside another image link, Studio places the new block after that link. If an earlier insertion split an image description, choose **Preview → Repair and preview** when offered. Check the two complete lines in **Write**, then choose **Save draft**. You can also choose **Preview as written** to leave the text alone.
+If the cursor is inside another image link, Studio places the new block after that link. If an earlier insertion split an image description, choose **Preview → Repair and preview** when offered. Check both figures in **Write**, then choose **Save draft**. You can also choose **Preview as written** to leave the text alone.
 
 ### Checking Preview
 
@@ -163,6 +176,15 @@ Use regular Markdown for images and GIFs. Studio writes standalone media blocks 
 ![Standing waves](simulation:wave)
 
 ![Torus knot](simulation:knot)
+```
+
+## Updating the writing tools
+
+The checked-in `vendor/codemirror.js` contains the editor core and license notices. The build serves it only through the authorized Studio route, together with the existing Marked lexer and the reader’s media controls. No installation is needed for normal development or deployment. To regenerate after changing imports in `scripts/build-writer.mjs`, run these commands from a temporary build directory with a package.json, substituting the checkout path.
+
+```sh
+npm install --no-save --ignore-scripts @codemirror/view@6.44.3 @codemirror/state@6.7.6 @codemirror/commands@6.11.2 esbuild@0.28.2
+node /path/to/blog/scripts/build-writer.mjs
 ```
 
 ## Updating the 3D viewer
