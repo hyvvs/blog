@@ -12,7 +12,11 @@ credit: "Rotating torus knot"
 
 ## Three coordinates, one curve
 
-The cover shows a trefoil turning in space. The three traces below follow its horizontal, vertical and depth coordinates over one trip around the knot.
+The cover shows a trefoil turning 
+
+![Novus Ordo](images/e9c69141-37d9-4db5-8d8c-6aed5522041f.png)
+
+in space. The three traces below follow its horizontal, vertical and depth coordinates over one trip around the knot.
 
 ![Three colored traces of the knot’s x, y and z coordinates](images/e949fd30-8946-4e45-9753-4ceca65ae053.png)
 In this figure you an see that this is cool 
