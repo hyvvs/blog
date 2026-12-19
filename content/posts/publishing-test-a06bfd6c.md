@@ -14,7 +14,7 @@ credit: "Rotating torus knot"
 
 The cover shows a trefoil turning 
 
-![Novus Ordo](images/e9c69141-37d9-4db5-8d8c-6aed5522041f.png)
+![Novus Ordo](images/e9c69141-37d9-4db5-8d8c-6aed5522041f.png){width=54%}
 
 in space. The three traces below follow its horizontal, vertical and depth coordinates over one trip around the knot.
 
