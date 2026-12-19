@@ -74,7 +74,7 @@ function thumb(){
 }
 const fields={repo:'repo',demo:'demo',name:'titleField',date:'date',body:'bodyField',dek:'intro',credit:'credit',slug:'slug',alt:'alt',note:'note'};
 function write(){
- $('viewer').hidden=true;$('workspace').hidden=false;$('write').classList.add('on');$('view').classList.remove('on');$('preview').removeAttribute('srcdoc');resize()
+ $('viewer').hidden=true;$('workspace').hidden=false;$('write').classList.add('on');$('view').classList.remove('on');stopPreview();resize()
 }
 function load(p){
  if(!p)return;dirty=false;$('state').textContent=p.original?'Saved':'New draft';
@@ -108,6 +108,43 @@ for(const b of document.querySelectorAll('[data-kind]'))b.onclick=()=>{
  insert({h:'\n\n## '+(t||'Heading')+'\n\n',b:'**'+(t||'bold')+'**',code:'\n\n'+fence+'js\n'+(t||'// code')+'\n'+fence+'\n\n',table:'\n\n| Method | Result |\n| --- | ---: |\n| A | 1 |\n| B | 2 |\n\n'}[b.dataset.kind])
 };
 
+// Remember the position before the native picker takes focus. Insert a block
+// after any surrounding figure or link, never over a selection or in its URL.
+function insertionPoint(){
+ const el=$('bodyField');
+ return {target:post,body:el.value,end:el.selectionEnd}
+}
+function insertFigure(point,path){
+ if(point.target!==post)return;
+ const el=$('bodyField'),body=el.value;
+ let at=body===point.body?point.end:el.selectionEnd;
+ const links=/!?\[(?:\\.|[^\]\\\n])*\](?:\((?:\\.|[^()\\\n]|\([^()\n]*\))*\)|\[[^\]\n]*\])/g;
+ for(const match of body.matchAll(links)){
+  const end=match.index+match[0].length;
+  if(at>match.index&&at<end){at=end;break}
+ }
+ const src=path.startsWith('simulation:')?path:/\.(?:mp4|webm|glb)$/i.test(path)?'media:'+path:path;
+ const label=src==='simulation:wave'?'Standing waves':src==='simulation:knot'?'Torus knot':
+  /\.glb$/i.test(path)?'3D model':/\.(?:mp4|webm)$/i.test(path)?'Animation':'Describe the image';
+ const before=body.slice(0,at),after=body.slice(at);
+ const left=before&&!before.endsWith('\n\n')?(before.endsWith('\n')?'\n':'\n\n'):'';
+ const right=after.startsWith('\n\n')?'':after.startsWith('\n')?'\n':'\n\n';
+ const block=left+'!['+label+']('+src+')'+right;
+ el.setRangeText(block,at,at,'end');post.body=el.value;change();el.focus()
+}
+function offerRepair(){
+ // Only recognize the old picker's exact placeholder nested in another
+ // uploaded-image description. Never edit a stored article without review.
+ const split=/^!\[([^\]\n]+?)\n[ \t]*\n(!\[Describe the image\]\(images\/[\w.-]+\))\n[ \t]*\n([^\]\n]+)\]\((images\/[\w.-]+)\)[ \t]*$/gm;
+ const fixed=post.body.replace(split,(_,start,inner,end,path)=>'!['+start.trimEnd()+' '+end.trimStart()+']('+path+')\n\n'+inner);
+ if(fixed===post.body)return false;
+ modal('Split image description','<p>An image was inserted inside another image’s description. Rejoin the description and place the new image directly below it? You can review the change in Write before saving.</p>',[
+  ['Repair and preview',()=>{post.body=$('bodyField').value=fixed;change();preview(false)}],
+  ['Preview as written',()=>preview(false)]
+ ]);
+ return true
+}
+
 function setLead({image='',asset='',wave=false,knot=false}={}){
  Object.assign(post,{image,asset,wave,knot,alt:'',credit:'',source:''});
  $('alt').value=$('credit').value='';
@@ -115,7 +152,7 @@ function setLead({image='',asset='',wave=false,knot=false}={}){
  thumb();change()
 }
 $('remove').onclick=()=>setLead();
-function chooseLead(simulation=false){
+function chooseLead(simulation=false,point=null){
  const rows=simulation?[
   ['wave','Standing waves','Drag · rotate · change mode'],
   ['knot','Torus knot','Drag · zoom · change knot']
@@ -126,27 +163,27 @@ function chooseLead(simulation=false){
   ['simulation','Interactive','Waves · torus knot']
  ];
  const help=simulation?'Choose a built-in simulation. Open Preview to interact with it.':'Up to 15 MB per file. Videos loop silently. Use a self-contained GLB with embedded textures.';
- modal(simulation?'Interactive simulation':'Lead image',rows.map(([key,title,detail])=>'<button class="leadChoice" data-lead="'+key+'"><span>'+title+'</span><small>'+detail+'</small></button>').join('')+'<p class="leadHint">'+help+'</p>',simulation?[['← Lead options',()=>{chooseLead();return false}]]:[]);
+ modal(simulation?'Interactive simulation':point?'Inline media':'Lead image',rows.map(([key,title,detail])=>'<button class="leadChoice" data-lead="'+key+'"><span>'+title+'</span><small>'+detail+'</small></button>').join('')+'<p class="leadHint">'+help+'</p>',simulation?[[point?'← Inline options':'← Lead options',()=>{chooseLead(false,point);return false}]]:[]);
  for(const b of $('msg').querySelectorAll('[data-lead]'))b.onclick=()=>{
   const key=b.dataset.lead;
-  if(key==='simulation'){chooseLead(true);return}
+  if(key==='simulation'){chooseLead(true,point);return}
   $('modal').close();
-  if(simulation)setLead({[key]:true});
-  else file(key)
+  if(simulation){if(point)insertFigure(point,'simulation:'+key);else setLead({[key]:true})}
+  else file(key,point)
  };
  $('msg').querySelector('button').focus()
 }
-const accepts={lead:'image/png,image/jpeg,image/webp,image/avif',animation:'image/gif,image/webp,video/mp4,video/webm,.mp4,.webm',model:'.glb,model/gltf-binary',inline:'image/png,image/jpeg,image/gif,image/webp,image/avif'};
-function file(kind){
+const accepts={lead:'image/png,image/jpeg,image/webp,image/avif',animation:'image/gif,image/webp,video/mp4,video/webm,.mp4,.webm',model:'.glb,model/gltf-binary'};
+function file(kind,point){
  if(saving||uploading)return;
- uploadKind=kind;$('file').accept=accepts[kind];$('file').value='';$('file').click()
+ uploadKind={kind,point};$('file').accept=accepts[kind];$('file').value='';$('file').click()
 }
 function fileType(name){
  const ext=name.split('.').pop().toLowerCase();
  return ({mp4:'video/mp4',webm:'video/webm',glb:'model/gltf-binary',jpg:'image/jpeg'})[ext]||'image/'+ext
 }
 $('attach').onclick=()=>chooseLead();
-$('inside').onclick=()=>file('inline');
+$('inside').onclick=()=>chooseLead(false,insertionPoint());
 function modelTools(){
  if(window.AfterHours3D)return Promise.resolve(window.AfterHours3D);
  return new Promise((ok,no)=>{
@@ -168,7 +205,7 @@ async function checkMovie(file){
  }finally{v.removeAttribute('src');URL.revokeObjectURL(url)}
 }
 $('file').onchange=async()=>{
- const input=$('file').files[0],target=post,kind=uploadKind;if(!input||uploading||saving)return;
+ const input=$('file').files[0],target=post,{kind,point}=uploadKind||{};if(!input||uploading||saving)return;
  const type=/\.(mp4|webm|glb)$/i.test(input.name)?fileType(input.name):input.type||fileType(input.name);
  if(!accepts[kind].split(',').includes(type)){toast('Choose a file matching this lead format.');return}
  if(input.size>15000000||!input.size){toast('Choose a non-empty file up to 15 MB.');return}
@@ -179,7 +216,7 @@ $('file').onchange=async()=>{
   if(kind==='model')await (await modelTools()).check(await input.arrayBuffer());
   if(type.startsWith('video/'))await checkMovie(input);
   const path=await uploadMedia(input,type);if(target!==post)return;
-  if(kind==='inline')insert('\n\n![Describe the image]('+path+')\n\n');
+  if(point)insertFigure(point,path);
   else setLead(type.startsWith('image/')?{image:path}:{asset:path})
  }catch(e){trouble(e)}
  finally{
@@ -210,22 +247,56 @@ async function publish(){
  finally{saving=false;$('editor').inert=false}
 }
 $('export').onclick=publish;
-async function preview(){
+let previewSession;
+function stopPreview(){
+ previewSession?.abort();previewSession=null;
+ $('preview').removeAttribute('srcdoc');$('view').disabled=false
+}
+async function preview(repair=true){
+ if(uploading){toast('Wait for the upload to finish.');return}
+ if(repair&&offerRepair())return;
+ stopPreview();
+ const session=previewSession=new AbortController(),{signal}=session;
+ $('view').disabled=true;
  try{
   const p=prepared();const r=await api('/api/preview',{...p,author:data.author,avatar:data.avatar,bio:data.bio,links:data.links});
-  let html=await r.text();
-  // The sandboxed preview has an opaque origin. Transfer only this draft's selected file.
-  if(p.asset){
-   const file=await (await api('/'+p.asset)).blob();
-   const embedded=await new Promise((resolve,reject)=>{
-    const reader=new FileReader();reader.onload=()=>resolve(reader.result);reader.onerror=()=>reject(reader.error);reader.readAsDataURL(file)
-   });
-   html=html.replace('"src":"/'+p.asset+'"',()=>'"src":"'+embedded+'"')
+  const html=await r.text(),id=r.headers.get('X-Preview-ID'),frame=$('preview');
+  if(signal.aborted)return;
+  if(!id)throw Error('Refresh Studio after saving your draft, then try Preview again.');
+  const timer=setTimeout(()=>{if(!signal.aborted){write();toast('Preview did not start. Save your draft and reload Studio.')}},15000);
+  signal.addEventListener('abort',()=>clearTimeout(timer),{once:true});
+  async function connect(event){
+   if(event.source!==frame.contentWindow||event.origin!=='null'||event.data?.previewID!==id||event.ports.length!==1)return;
+   window.removeEventListener('message',connect);clearTimeout(timer);
+   const port=event.ports[0],files=new Map(),pending=[...new Set(event.data.paths)];
+   const media=/^\/(?:images\/[\w.-]+\.(?:avif|gif|png|jpe?g|webp|mp4|webm|glb)|samples\/[a-z0-9-]+\.jpg)$/i;
+   let missing=0;
+   async function fetchNext(){
+    while(pending.length&&!signal.aborted){
+     const path=pending.pop();
+     if(!media.test(path)){missing++;continue}
+     try{
+      const response=await fetch(path,{signal,redirect:'error',cache:'no-store'});
+      const type=response.headers.get('content-type')||'';
+      if(!response.ok||!/^(image\/|video\/|model\/gltf-binary)/i.test(type))throw Error();
+      files.set(path,await response.blob())
+     }catch{missing++}
+    }
+   }
+   await Promise.all(Array.from({length:Math.min(4,pending.length)},fetchNext));
+   if(!signal.aborted){
+    port.postMessage(files);
+    if(missing)toast('Some media could not load. Check the file references and your sign-in.')
+   }
+   port.close()
   }
-  $('preview').srcdoc=html;$('viewer').hidden=false;$('workspace').hidden=true;$('write').classList.remove('on');$('view').classList.add('on');
- }catch(e){trouble(e)}
+  window.addEventListener('message',connect,{signal});
+  frame.srcdoc=html;
+  $('viewer').hidden=false;$('workspace').hidden=true;$('write').classList.remove('on');$('view').classList.add('on');
+ }catch(e){if(!signal.aborted)trouble(e)}
+ finally{if(!signal.aborted)$('view').disabled=false}
 }
-$('view').onclick=preview;$('write').onclick=write;
+$('view').onclick=()=>preview();$('write').onclick=write;
 $('phone').onclick=()=>{$('phone').textContent=$('preview').classList.toggle('phone')?'Full width':'Phone width'};
 $('showRail').onclick=()=>{write();$('rail').classList.toggle('open')};$('add').onclick=create;
 // Make a small, square copy in the browser. The original, including camera metadata, stays on this device.
@@ -407,7 +478,7 @@ $('restore').onchange=async()=>{
     };
     for(const p of fresh){
      for(const name of new Set((p.image+' '+(p.asset||'')+' '+p.body).match(/images\/[a-zA-Z0-9._-]+\.(?:png|jpe?g|gif|webp|avif|glb|mp4|webm)/gi)||[])){
-      const buffer=zip['content/'+name]||zip['.private/'+name];if(!buffer){if(p.asset===name)throw Error('The backup is missing '+name);continue}
+      const buffer=zip['content/'+name]||zip['.private/'+name];if(!buffer){if(p.asset===name||p.body.includes('](media:'+name+')'))throw Error('The backup is missing '+name);continue}
       const path=await restoreImage(name);if(p.image===name)p.image=path;if(p.asset===name)p.asset=path;p.body=p.body.replaceAll(name,path)
      }
      await mutate({kind:'save',post:p})
@@ -419,7 +490,7 @@ $('restore').onchange=async()=>{
   }],['Cancel',()=>{}]])
  }catch(e){trouble(e)}
 };
-async function browseMedia(cursor=''){
+async function browseMedia(cursor='',point=insertionPoint()){
  if(uploading||saving)return;
  const page=await (await api('/api/media?cursor='+encodeURIComponent(cursor))).json();
  const entries=page.items;
@@ -429,13 +500,13 @@ async function browseMedia(cursor=''){
   const item=entries[at],url='/'+item.path;
   const uses=data.entries.filter(p=>p.media?.includes(item.path)).map(p=>p.name);
   if(data.avatar===item.path)uses.unshift('Author profile');
-  const next=()=>{if(at+1<entries.length){at++;show()}else if(page.next)browseMedia(page.next).catch(trouble);else browseMedia().catch(trouble);return false};
+  const next=()=>{if(at+1<entries.length){at++;show()}else if(page.next)browseMedia(page.next,point).catch(trouble);else browseMedia('',point).catch(trouble);return false};
   const image=fileType(item.path).startsWith('image/'),model=/\.glb$/i.test(item.path);
   const style='style="width:100%;height:34vh;object-fit:contain"';
   const display=model?'<p>3D model · GLB</p>':image?'<img '+style+' alt="Image preview" src="'+esc(url)+'">':'<video controls muted playsinline '+style+' src="'+esc(url)+'"></video>';
   modal('Uploaded media',display+'<p><a download href="'+esc(url)+'">Download</a> · '+Math.ceil(item.size/1024)+' KB</p><p>'+esc(uses.length?'In '+uses.join(', '):'No saved post uses this file.')+'</p>',[
    ['Use as cover',()=>{setLead(image?{image:item.path}:{asset:item.path});write()}],
-   ...(image?[['Insert figure',()=>{write();insert('\n\n![Describe the image]('+item.path+')\n\n')}]]:[]),
+   ['Insert figure',()=>{write();insertFigure(point,item.path)}],
    ['Next file',next]
   ])
  };
@@ -455,7 +526,7 @@ function manage(){
  modal('Markdown & backups','<p>Download published Markdown and media to your repository’s content folder. A private backup includes drafts and the profile. Hosted backups also include unused uploads. Keep it outside Git. Save your changes first.</p>',[...(!local?[['Uploaded media',()=>browseMedia().catch(trouble)]]:[]),['Published ZIP',()=>backup(false).catch(trouble)],['Private backup',()=>backup(true).catch(trouble)],['Import Markdown, ZIP or editor JSON',()=>{if(canLeave()){$('restore').value='';$('restore').click()}}]])
 }
 $('backups').onclick=$('manage').onclick=manage;
-$('how').onclick=()=>modal('After Hours','<p>Set your author profile once. Choose New, write in Markdown and preview. Save as a draft or select Published and save to put the post on the index. Changing a published post to Draft takes it offline.</p><p>Choose an image, animation, 3D model or interactive simulation for your lead, or leave it empty. Add code, tables, links and inline figures as you write.</p><p>'+(local?'This editor writes to your local checkout. Commit and push content to update GitHub.':'Choose Connect GitHub once to publish directly to hyvvs/blog. Published posts are public on GitHub. Drafts and examples stay here. <a target="_top" href="/cdn-cgi/access/logout">Sign out of Studio</a>')+'</p>',[['Close',()=>{}]]);
+$('how').onclick=()=>modal('After Hours','<p>Set your author profile once. Choose New, write in Markdown and preview. Save as a draft or select Published and save to put the post on the index. Changing a published post to Draft takes it offline.</p><p>Choose an image, animation, 3D model or interactive simulation for your lead, or leave it empty. Use + Image to insert images, animations, models or simulations between paragraphs.</p><p>'+(local?'This editor writes to your local checkout. Commit and push content to update GitHub.':'Choose Connect GitHub once to publish directly to hyvvs/blog. Published posts are public on GitHub. Drafts and examples stay here. <a target="_top" href="/cdn-cgi/access/logout">Sign out of Studio</a>')+'</p>',[['Close',()=>{}]]);
 $('git').onclick=async()=>{
  if(dirty){toast('Save your current post before reviewing Git changes.');return}
  const requestGit=async action=>(await api('/api/git',action)).json();

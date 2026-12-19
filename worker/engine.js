@@ -45,12 +45,31 @@ function profileLinks(list){
    return u.href
  }))];
 }
-function renderMarkdown(raw,base,images){
+function renderMarkdown(raw,base,images,figures=[]){
  const r=new parser.Renderer();
  r.html=({text})=>escapeText(text);
  r.link=function({href,tokens}){
   const inner=this.parser.parseInline(tokens);
   return safeLink(href)?'<a href="'+escapeText(href)+'">'+inner+'</a>':inner;
+ };
+ // A rich figure occupies its own paragraph. Keep examples, code,
+ // ordinary images and arbitrary filenames out of the media manifest.
+ const paragraph=r.paragraph;
+ r.paragraph=function(token){
+  const item=token.tokens.length===1&&token.tokens[0];
+  if(item?.type==='image'){
+   const {href,text}=item;
+   const path=href.startsWith('media:')?href.slice(6):'';
+   const kind=href==='simulation:wave'?'wave':href==='simulation:knot'?'knot':
+     leadPath.test(path)?(/\.glb$/i.test(path)?'model':'video'):'';
+   if(kind){
+    if(path)images?.add(path);
+    const alt=text||({wave:'Standing waves',knot:'Torus knot',video:'Animation',model:'3D model'})[kind];
+    const index=figures.push({kind,src:path?base+path:'',alt})-1;
+    return '<figure class="inlineMedia" data-figure="'+index+'"><div class="inlineStage"></div><figcaption>'+escapeText(alt)+'</figcaption></figure>\n'
+   }
+  }
+  return paragraph.call(this,token)
  };
  r.image=({href,text})=>{
   if(images&&imagePath.test(href))images.add(href);
@@ -95,8 +114,8 @@ function transform(data,base,opts={}){
    const lift=!p.dek&&first&&first.length<235&&!/^[#>*|+~\x60-]|[\[\]*_<>\x60$]/.test(first);
    const dek=p.dek||(lift?first:'');
    const excerpt=dek||raw.replace(/[#*_\[\]~>|\x60]/g,'').slice(0,180)||p.name;
-   const html=renderMarkdown(lift?parts.slice(1).join('\n\n'):raw,base);
-   posts.push({name:p.name,slug:p.slug,label:groups[p.g],g:p.g,date:p.date,html,dek,excerpt,note:p.note,id,lead,repo:/^https:\/\//.test(p.repo)?p.repo:'',demo:/^https:\/\//.test(p.demo)?p.demo:'',minutes:Math.max(1,Math.ceil(raw.split(/\s+/).length/220))});
+   const figures=[],html=renderMarkdown(lift?parts.slice(1).join('\n\n'):raw,base,null,figures);
+   posts.push({name:p.name,slug:p.slug,label:groups[p.g],g:p.g,date:p.date,html,dek,excerpt,note:p.note,id,lead,figures,repo:/^https:\/\//.test(p.repo)?p.repo:'',demo:/^https:\/\//.test(p.demo)?p.demo:'',minutes:Math.max(1,Math.ceil(raw.split(/\s+/).length/220))});
  }
  posts.sort((a,b)=>b.date.localeCompare(a.date)||a.slug.localeCompare(b.slug));
  return {avatar:data.avatar?base+profilePhoto(data.avatar):'',links:profileLinks(data.links),author:data.author||'hyvvs',bio:data.bio||(example?'I build small instruments and draw what I can’t see. These are my projects, reading notes and unfinished experiments.':''),posts,pics,example,editor:!!opts.editor,base};
@@ -117,5 +136,6 @@ function page(d,route,root){
  if(!d.posts.length)return head+'<main><header><span class="slash"></span><div class="inline">'+(d.avatar?'<span class="stamp"><img src="'+e(d.avatar)+'" alt=""></span>':'')+'<b>'+e(d.author)+'</b></div></header><h1 id="headline">After Hours</h1><p>'+e(d.bio||'Projects, writing, studies and experiments.')+'</p>'+(d.editor?'<a href="studio/">Open Studio</a>':'')+'</main></html>';
  const fallback=tag?'<h1>'+e(tag.name)+'</h1><p>'+e(tag.dek)+'</p>'+(pic?'<img style="max-width:100%" src="'+e(pic[0])+'" alt="'+e(pic[3])+'">':'')+tag.html:d.posts.map(p=>'<p><a href="posts/'+p.slug+'/">'+e(p.name)+'</a></p>').join('');
  const math=d.posts.some(p=>p.html.includes('$$')||p.html.includes('\\('))?'<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.22/dist/katex.min.css"><script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.22/dist/katex.min.js"></script><script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.22/dist/contrib/auto-render.min.js"></script>':'';
- return head+math+'<noscript><style>#root,#frame{display:none}</style><main><p><a href="./">Index</a></p>'+fallback+'</main></noscript>'+shell+'<script type="application/json" id="payload">'+serialize(d)+'</script>'+(d.posts.some(p=>p.lead)?'<script defer src="'+assets+'leads.js"></script>':'')+'<script defer src="'+assets+'app.js"></script></html>';
+ if(d.preview)return previewDocument(d,root,math);
+ return head+math+'<noscript><style>#root,#frame{display:none}</style><main><p><a href="./">Index</a></p>'+fallback+'</main></noscript>'+shell+'<script type="application/json" id="payload">'+serialize(d)+'</script>'+(d.posts.some(p=>p.lead||p.figures.length)?'<script defer src="'+assets+'leads.js"></script>':'')+'<script defer src="'+assets+'app.js"></script></html>';
 }

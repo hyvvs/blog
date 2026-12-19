@@ -26,7 +26,7 @@ Click **+ Lead image** next to the introduction. On a saved post, click its curr
 | Interactive | Standing waves or Torus knot | Both use the built-in renderer. Waves offers Change mode. The knot switches between three and five crossings. |
 
 1. Select the lead. **Interactive** needs no file. For a file, wait for the upload to finish. Studio accepts up to 15 MB per file. Smaller files load faster on phones.
-2. Open **Post link, image description & margin note** and add a short lead description and any credit. Explain what to look for in the introduction. Use **+ Image** in the writing toolbar for inline figures.
+2. Open **Post link, image description & margin note** and add a short lead description and any credit. Explain what to look for in the introduction. Use **+ Image** in the writing toolbar to add any of the four types inside the article.
 3. Choose **Preview**, then **Phone width**. Open a post to use its controls. The index and collection artwork still open the article. In a model or knot, focus the canvas and use the arrow keys to rotate, + and − to zoom, Space to pause or play and Home to reset. Reduced motion starts videos and simulations paused. GIF and WebP playback is controlled by the browser.
 4. Save as a draft or publish as usual. To change a published lead, replace it and choose **Update live**. The article URL stays the same. A file shared by other public posts stays online until the last reference is withdrawn.
 
@@ -34,8 +34,29 @@ Click **+ Lead image** next to the introduction. On a saved post, click its curr
 
 - **3D** — Export glTF 2.0 as binary **.glb** with a visible mesh and embedded PNG, JPEG or WebP textures. In Blender, choose **File → Export → glTF 2.0**, choose **glTF Binary (.glb)** and turn off compression. Keep the mesh simple. External files, Draco, Meshopt and KTX2 are unsupported. If the viewer cannot display a model, check that WebGL 2 is available and try an uncompressed export. Use an image or short video when a particular rendering must look identical on every device.
 - **Video** — Use a short seamless loop. An MP4 with H.264 video is a good starting point. Remove audio tracks before uploading if they contain anything private. Muting playback leaves the original file intact. If playback fails, re-export the clip and check both preview widths.
-- **Reuse** — Choose **Markdown & backups → Uploaded media** to download a file, see its uses or reuse it as a lead. Only images can be inserted as inline figures. A private ZIP includes hosted uploads, even unused ones. On import, select the unused-files option if you want those too. Models and videos cannot travel inside a Markdown-only download. Use a ZIP to move the files.
+- **Reuse** — Choose **Markdown & backups → Uploaded media** to download a file, see its uses or reuse it as a lead. Choose **Insert figure** to place any supported upload inside the article. A private ZIP includes hosted uploads, even unused ones. On import, select the unused-files option if you want those too. Models and videos cannot travel inside a Markdown-only download. Use a ZIP to move the files.
 - **Privacy** — Publish only media you can share publicly. Git history retains previous uploads. Inspect the original files for authoring metadata, audio and embedded resources before publishing.
+
+## Adding media inside an article
+
+Place the cursor between paragraphs and click **+ Image** in the writing toolbar. The **Inline media** dialog uses the same four choices as the lead. Repeat as often as you need. Adding a figure leaves the lead unchanged.
+
+| Choice | What to do |
+| --- | --- |
+| Image | Choose a JPEG, PNG, WebP or AVIF. Replace “Describe the image” in brackets with a useful description. Readers can enlarge the image. |
+| Animation | Choose a GIF, animated WebP, MP4 or WebM. Video loops muted and has its own Play or Pause control. |
+| 3D model | Choose a self-contained GLB with embedded textures. Drag to turn it and use the zoom or reset buttons. |
+| Interactive | Pick **Standing waves** or **Torus knot**. Each copy has its own view, pause state and mode controls. |
+
+Keep a blank line above and below each interactive figure. Change the words inside the square brackets to edit its caption. Leave the address in parentheses intact. To move a figure, cut and paste the whole line between paragraphs. To remove it, delete that line. To use the same upload twice, choose **Markdown & backups → Uploaded media → Insert figure** at the second position. Each copy can be controlled independently.
+
+If the cursor is inside another image link, Studio places the new block after that link. If an earlier insertion split an image description, choose **Preview → Repair and preview** when offered. Check the two complete lines in **Write**, then choose **Save draft**. You can also choose **Preview as written** to leave the text alone.
+
+### Checking Preview
+
+**Preview** shows the current unsaved article. Check **Phone width** as well as full width. Scroll through long articles to load each figure. **Write** takes you back to the same draft. Wait for the upload to finish before previewing. If a file is missing, check its upload or insert it again from **Uploaded media**. If your sign-in has expired, sign in to Studio in another tab, then retry. Save your changes before refreshing.
+
+Studio sends the preview its fonts, styles, scripts and referenced uploads from the signed-in editor. Previewing a draft does not publish it. The original files stay private until you publish. A file used by more than one live figure remains public until the last reference is removed and the deployment completes. A private backup includes uploaded files. A Markdown download contains their references only.
 
 ## Connect GitHub once
 
@@ -127,6 +148,22 @@ The instrument stayed in one place while I moved the target.
 ```
 
 The supported front matter is one field per line. Use JSON double quotes for multiline values or punctuation. Optional keys are `summary`, `note`, `image`, `alt`, `credit`, `source`, `repo` and `demo`. Use one lead field per article. Use `image` for still images and animated images, `lead: "images/part.glb"` for a GLB, MP4 or WebM upload, or `interactive: wave` or `interactive: knot` for a simulation. A slug defaults to the filename and stays fixed when the title changes. Use `images/example.jpg` for a media path under content, including inline Markdown images. Inline uploads can use regular Markdown, optional titles or reference definitions. The publisher includes only displayed images, so a Markdown example in a code block does not publish an upload. An absent local image blocks the build and leaves the previous deployment in place. Remote images require HTTPS. Markdown supports code fences, lists, links, tables and quotes. For math use double dollar signs for display equations. Pages with equations load KaTeX from jsDelivr. The site escapes raw HTML.
+
+### Inline Markdown
+
+Use regular Markdown for images and GIFs. Studio writes standalone media blocks for videos, GLBs and built-in simulations. Use one block per paragraph. Only referenced uploads are included in publication. Code samples are ignored.
+
+```markdown
+![Bench photograph](images/bench.jpg)
+
+![Rotor in motion](media:images/rotor.webm)
+
+![Exploded view](media:images/assembly.glb)
+
+![Standing waves](simulation:wave)
+
+![Torus knot](simulation:knot)
+```
 
 ## Updating the 3D viewer
 

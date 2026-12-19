@@ -1,0 +1,14 @@
+// An opaque srcdoc cannot rely on the editor's Access cookies. Keep the
+// sandbox, embed trusted reader code, and receive per-draft blobs by port.
+function previewDocument(data,root,math){
+ const asset=name=>resources['assets/'+name].text;
+ const css=asset('style.css').replace(/url\('(\w+\.ttf)'\)/g,(_,name)=>'url(data:font/ttf;base64,'+asset(name)+')');
+ const p=data.posts[0],rich=[p.lead,...p.figures].filter(Boolean);
+ const script=code=>'<script>'+code.replace(/<\/script/gi,'<\\/script')+'</script>';
+ const vendor=rich.some(item=>item.kind==='model')?script(asset('model.js')):'';
+ const reader=(rich.length?asset('leads.js')+'\n':'')+asset('app.js');
+ const boot=previewBridge+'\npreviewReader('+serialize(new URL(root).origin)+',function(){\n'+reader+'\n})';
+ return '<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'+
+  '<title>Draft preview</title><style>'+css+'#previewWait{position:fixed;inset:0;display:grid;place-items:center;background:#000;z-index:10}</style>'+math+'<small id="previewWait" role="status">Preparing preview…</small>'+shell+
+  '<script type="application/json" id="payload">'+serialize(data)+'</script>'+vendor+script(boot)+'</html>'
+}

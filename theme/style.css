@@ -83,7 +83,15 @@ dialog{background:#0b0b0c;color:#eee;width:min(550px,94%);border:1px solid #555;
 #paper .rich .live{touch-action:none}
 .rich :focus-visible{outline:1px solid #afdfff;outline-offset:-3px}
 .rich .mediaError{max-width:80%;color:#bbb;text-align:center;overflow-wrap:anywhere}
-#leadControls{display:flex;align-items:center;gap:12px 18px;flex-wrap:wrap;padding-top:14px}
-#leadControls button{font:13px Mono;min-height:32px;border-bottom:1px solid #777;padding-bottom:6px}
-#leadControls button[aria-label]{font-size:19px;min-width:32px;text-align:center}
+:is(#leadControls,.inlineControls){display:flex;align-items:center;gap:12px 18px;flex-wrap:wrap;padding-top:14px}
+:is(#leadControls,.inlineControls) button{font:13px Mono;min-height:32px;border-bottom:1px solid #777;padding-bottom:6px}
+:is(#leadControls,.inlineControls) button[aria-label]{font-size:19px;min-width:32px;text-align:center}
 @media (prefers-reduced-motion:reduce){.layer.rich :is(video,canvas){transition:none}}
+
+#prose .inlineMedia{margin:1.55em 0 1.8em;max-width:100%}
+#prose .inlineMedia:first-child{margin-top:0}
+.inlineMedia:not(.mounted){padding-bottom:var(--controls-height,46px)}
+.inlineStage{position:relative;isolation:isolate;width:100%;aspect-ratio:1200/680;max-height:70svh;background:#000;overflow:hidden}
+.inlineMedia figcaption{font-size:clamp(11px,1cqw,15px);padding-top:1em;text-transform:none;letter-spacing:.01em;overflow-wrap:anywhere}
+.inlineMedia .inlineControls{justify-content:flex-start;line-height:1.2}
+@media (pointer:coarse){#paper .inlineMedia .rich .live{touch-action:pan-y pinch-zoom}}

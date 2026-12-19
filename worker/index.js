@@ -115,7 +115,10 @@ async function handle(request,storage,authorized,local=false,github=null,example
   if(path==='api/preview'){
    const post=await request.json();validateEntry(post);post.draft=false;
    const d=transform({author:post.author,avatar:post.avatar,links:post.links,bio:post.bio,entries:[post]},'/',{preview:true});d.preview=true;d.initial=post.slug;
-   return result(page(d,'posts/'+post.slug+'/',u.origin+'/'),'text/html; charset=utf-8')
+   d.previewID=crypto.randomUUID();
+   const preview=result(page(d,'posts/'+post.slug+'/',u.origin+'/'),'text/html; charset=utf-8');
+   preview.headers.set('X-Preview-ID',d.previewID);
+   return preview
   }
   return result('Not found','text/plain',404);
  }

@@ -5,7 +5,8 @@ let active='',depth=0,angle=-.48,tilt=.43,mode=2,paused=reduce.matches,time=0,dr
 
 const cv=document.createElement('canvas'),ctx=cv.getContext('2d');cv.width=1200;cv.height=680;cv.setAttribute('aria-label','A three-dimensional point lattice oscillating in standing waves');
 vis.wave=document.createElement('div');vis.wave.className='layer';cv.className='live';vis.wave.append(cv);
-function renderWave(){
+function renderWave(){paintStanding(ctx,angle,tilt,mode,time)}
+function paintStanding(ctx,angle,tilt,mode,time,zoom=1){
  const ca=Math.cos(angle),sa=Math.sin(angle),ct=Math.cos(tilt),st=Math.sin(tilt),amp=110*Math.cos(time);
  ctx.clearRect(0,0,1200,680);
  for(let z=0;z<=88;z++){
@@ -13,7 +14,7 @@ function renderWave(){
  ctx.fillStyle='rgba(232,242,250,'+(.45+z/165)+')';
  for(let x=0;x<=110;x++){
  const u=x/110-.5,h=w*Math.sin(mode*Math.PI*(u+.5)),l=u*760;
- const X=ca*l-sa*d,Z=sa*l+ca*d,Y=st*Z-ct*h,k=1850/(1850-Z*ct-h*st);
+ const X=ca*l-sa*d,Z=sa*l+ca*d,Y=st*Z-ct*h,k=1850*zoom/(1850-Z*ct-h*st);
  ctx.fillRect(600+k*X,312+k*Y,k*2.15,k*2.15);
  }}
 }
@@ -137,6 +138,7 @@ function credit(el,id,n){
  if(!pics[id][2]){el.append(pics[id][1]||'Lead image');return}
  const a=document.createElement('a');a.textContent=pics[id][1]+' ↗';a.href=pics[id][2];a.target='_blank';a.rel='noopener';el.append(a)
 }
+let clearFigures;
 function article(p){
  const id=art(p),blank=id==='none',live=id==='wave';
  $('paper').classList.toggle('textonly',blank);$('plate').hidden=blank;
@@ -147,6 +149,7 @@ function article(p){
  $('kind').textContent=live||(p.lead&&p.lead.kind!=='video')?'Interactive':p.minutes+' min read';
  $('aside').textContent=p.note;$('aside').parentElement.hidden=!p.note;
  $('prose').innerHTML=p.html;
+ if(p.figures?.length)clearFigures=mountInline($('prose'),p.figures,base,reduce);
  $('projectLinks')?.remove();
  if(p.repo||p.demo){
   const links=document.createElement('div');links.id='projectLinks';
@@ -167,6 +170,7 @@ function article(p){
 function draw(d,p,initial=false,scroll=0,origin=null){
  const was=depth,before=origin||frame.getBoundingClientRect(),same=!!origin||art(current)===art(p),fromHere=before.bottom>0&&before.top<innerHeight&&before.height>0;
  if(flight)flight.cancel();flight=null;
+ clearFigures?.();clearFigures=null;
  depth=d;ignoreHover=performance.now()+620;
  $('front').hidden=d===2;$('paper').hidden=d!==2;$('menu').hidden=!!d;$('inside').hidden=d!==1;
  $('back').hidden=!d;$('back').textContent=d===2?'← '+p.label:'← Index';$('all').hidden=!!d;

@@ -439,3 +439,44 @@ test('Video byte ranges, private media and replacement in one GitHub update',asy
  const c=await send({knot:true},b.owned);assert.ok(!git.remote.has('content/'+model));
  await send({knot:true,draft:true},c.owned);assert.ok(!git.remote.has('content/posts/a-note.md'))
 });
+
+test('Inline media use whole Markdown paragraphs, share assets, and retain independent positions',async()=>{
+ const body=['## A field test','![A](media:images/part.glb)','![B](simulation:wave)','![C](simulation:knot)',
+  '![D][film]','[film]: media:images/film.webm','![E](media:images/part.glb)','![Photo](images/plot.gif)',
+  '![F](media:images/clip.mp4)','![G](simulation:wave)',
+  '~~~md\n![hidden](media:images/secret.glb)\n~~~','![bad](media:../private.glb)',
+  '![A plain image](images/raw.glb)','Inline code: `![code](media:images/example.glb)`'].join('\n\n');
+ const p={...sample,draft:false,image:'',body},q=lib.parsePost(lib.writePost(p),'a-note.md');
+ assert.equal(q.body,body);
+ const d=lib.transform({entries:[q]},'/blog/');
+ const {figures,html}=d.posts[0];
+ assert.deepEqual(figures.map(f=>f.kind),['model','wave','knot','video','model','video','wave']);
+ assert.equal(figures[0].src,'/blog/images/part.glb');
+ assert.deepEqual([...lib.postImages(p)],['images/part.glb','images/film.webm','images/plot.gif','images/clip.mp4']);
+ assert.equal((html.match(/data-figure="/g)||[]).length,7);
+ assert.match(lib.page(d,'posts/a-note/','https://journal.test/blog/'),/assets\/leads\.js/);
+ assert.equal(lib.publicImages({entries:[{...q,draft:true}]}).size,0);
+ const git=gitMock(),db={get:k=>Buffer.from(k)};
+ const save=(content,prev={})=>lib.publishTree({author:'A',posts:{'a-note':lib.writePost({...p,body:content})}},db,prev,git.api,()=>{});
+ const a=await save(body);assert.equal([...git.remote.keys()].filter(k=>k.startsWith('content/images/')).length,4);
+ const b=await save('![B](media:images/part.glb)',a.owned);
+ assert.ok(git.remote.has('content/images/part.glb'));assert.ok(!git.remote.has('content/images/film.webm'));
+ await save('![B](simulation:wave)',b.owned);assert.ok(!git.remote.has('content/images/part.glb'))
+});
+test('Sandboxed Studio preview carries its own fonts, CSS and reader without authenticated child requests',async t=>{
+ const {db}=temporary(t);
+ const draft={...sample,name:'Story <script>text</script>',body:'![Moving](media:images/part.glb)\n\n![Wave](simulation:wave)\n\n![Diagram](images/plot.png)'};
+ const r=await lib.handle(request('api/preview',draft),db,true),html=await r.text();
+ assert.match(r.headers.get('X-Preview-ID'),/^[0-9a-f-]{36}$/);
+ assert.ok(html.includes(r.headers.get('X-Preview-ID')));
+ assert.match(html,/data:font\/ttf;base64,/);assert.match(html,/new MessageChannel/);
+ assert.ok(html.includes('AfterHours3D'));assert.ok(html.includes('function mountInline'));
+ assert.ok(!html.includes('<script>text</script>'));
+ assert.doesNotMatch(html,/<(?:link|script)[^>]+(?:href|src)="\/?assets\//);
+ assert.equal((await lib.handle(request('api/preview',draft),db,false)).status,403);
+ const plain=await (await lib.handle(request('api/preview',sample),db,true)).text();
+ assert.ok(!plain.includes('AfterHours3D'));
+ const editor=await (await lib.handle(request('studio/'),db,true)).text();
+ assert.ok(!editor.includes('allow-same-origin'));assert.ok(editor.includes('event.source!==frame.contentWindow'));
+ for(const [,script] of html.matchAll(/<script>([\s\S]*?)<\/script>/g))new Function(script)
+});

@@ -1,4 +1,4 @@
-// Loaded only for journals with a film, a GLB, or a torus knot.
+// Rich leads and article figures share the same controls and rendering code.
 function torusKnot(cv){
  const ctx=cv.getContext('2d');
  cv.width=1440;cv.height=816;
@@ -46,6 +46,7 @@ function paint(angle,tilt,zoom){
 
 let modelScript;
 function loadViewer(base){
+ if(window.AfterHours3D)return Promise.resolve(window.AfterHours3D);
  if(!modelScript)modelScript=new Promise((resolve,reject)=>{
   const js=document.createElement('script');js.src=base+'assets/model.js';
   js.onload=()=>resolve(window.AfterHours3D);
@@ -54,18 +55,20 @@ function loadViewer(base){
  });
  return modelScript
 }
-function createLead(p,base,reduced){
+function createLead(p,base,reduced,figure=null,state={}){
  const {kind,src,alt,credit,source}=p.lead;
  const layer=document.createElement('div'),tools=document.createElement('div'),ink=document.createElement('div');
- layer.className='layer rich';tools.id='leadControls';ink.className='ink';
+ layer.className='layer rich';ink.className='ink';
+ if(figure)tools.className='inlineControls';else tools.id='leadControls';
  const controller=new AbortController(),{signal}=controller;
  const button=(label,click,title)=>{
   const node=document.createElement('button');node.textContent=label;node.onclick=click;
   if(title)node.setAttribute('aria-label',title);
   tools.append(node);return node
  };
- let article=false,failed=false,paused=reduced.matches,frame=0,mode=3,video,canvas;
+ let article=false,failed=false,paused=state.paused??reduced.matches,frame=0,mode=state.mode??3,video,canvas,saveView;
  const caption=()=>{
+  if(figure)return;
   const text=credit||(kind==='video'?'Animation':kind==='model'?'3D model':'Torus knot (2, '+mode+')');
   const el=document.getElementById('credit');el.replaceChildren('Fig. 01  /  ');
   if(source){
@@ -90,12 +93,19 @@ function createLead(p,base,reduced){
  if(kind==='video'){
   video=document.createElement('video');video.muted=video.defaultMuted=video.loop=video.playsInline=true;
   video.preload='auto';video.setAttribute('aria-label',alt);
-  video.onerror=fail;video.src=src;layer.append(video,ink);
+  video.onerror=fail;
+  if(figure)video.onloadedmetadata=()=>{
+   if(video.videoHeight)figure.querySelector('.inlineStage').style.aspectRatio=video.videoWidth+'/'+video.videoHeight;
+   if(state.seconds)video.currentTime=state.seconds
+  };
+  video.src=src;layer.append(video,ink);
   pause=button(paused?'Play':'Pause',toggle);
   if(!paused)play()
  }else{
-  const knot=kind==='knot',yaw=knot?-.36:0,pitch=knot ? .50 : 0;
-  let angle=yaw,tilt=pitch,zoom=1,drag,paint,previous=0;
+  const knot=kind==='knot',wave=kind==='wave',yaw=wave?-.48:knot?-.36:0,pitch=wave ? .43 : knot ? .50 : 0;
+  let {angle=yaw,tilt=pitch,zoom=1,time=0,waveMode=2}=state;
+  let drag,paint,previous=0;
+  saveView=()=>Object.assign(state,{angle,tilt,zoom,time,waveMode,mode});
   canvas=document.createElement('canvas');canvas.className='live';
   canvas.setAttribute('aria-label',alt+'. Drag or use arrows to rotate, plus and minus to zoom, Space to pause and Home to reset.');
   layer.append(canvas,ink);
@@ -107,13 +117,21 @@ function createLead(p,base,reduced){
    if(signal.aborted||failed)return;
    if(paint&&!paused&&!drag&&!document.hidden&&now-previous>=32){
     const step=Math.min(60,now-previous)/1000;previous=now;
-    angle+=step*(knot ? .42 : .25);paint(angle,tilt,zoom,step)
+    if(wave)time+=step*1.15;else angle+=step*(knot ? .42 : .25);
+    paint(angle,tilt,zoom,step)
    }
    frame=requestAnimationFrame(tick)
   };
   button('Rotate ↻',()=>{angle+=.44;draw()});
-  if(knot){
+  if(wave){
+   canvas.width=1200;canvas.height=680;
+   const ctx=canvas.getContext('2d');
+   paint=()=>paintStanding(ctx,angle,tilt,waveMode,time,zoom);
+   button('Change mode',()=>{waveMode=waveMode===2?3:2;draw()});
+   draw()
+  }else if(knot){
    const model=torusKnot(canvas);paint=model.paint;
+   if(mode===5)model.change();
    button('Change knot',()=>{mode=model.change();caption();draw()});
    draw()
   }else{
@@ -161,11 +179,50 @@ function createLead(p,base,reduced){
    article=open;
    if(canvas)canvas.tabIndex=open?0:-1;
    tools.hidden=!open||failed;
-   if(open){document.getElementById('plate').append(tools);caption()}
+   if(open){(figure||document.getElementById('plate')).append(tools);caption()}
   },
   dispose(){
+   state.paused=paused;saveView?.();
+   if(video){state.seconds=video.currentTime;video.onloadedmetadata=null}
    tools.remove();cancelAnimationFrame(frame);controller.abort();
    if(video){video.onerror=null;video.pause();video.removeAttribute('src');video.load()}
   }
+ }
+}
+
+// Keep independent views. Release distant WebGL contexts when reading a
+// long article, preserving each figure's camera, mode and pause state.
+function mountInline(prose,figures,base,reduced){
+ const active=new Map(),saved=new WeakMap(),nearby=new WeakSet();
+ let closed=false;
+ function update(el,near){
+  if(closed)return;
+  if(near)nearby.add(el);else nearby.delete(el);
+  const widget=active.get(el),stage=el.querySelector('.inlineStage');
+  if(near&&!widget){
+   const lead=figures[Number(el.dataset.figure)];
+   if(!lead)return;
+   const state=saved.get(el)||{};saved.set(el,state);
+   const item=createLead({lead},base,reduced,el,state);
+   active.set(el,item);stage.append(item.layer);item.display(true);el.classList.add('mounted')
+  }else if(!near&&widget&&!el.contains(document.activeElement)){
+   el.style.setProperty('--controls-height',el.querySelector('.inlineControls').offsetHeight+'px');
+   widget.dispose();stage.replaceChildren();active.delete(el);el.classList.remove('mounted')
+  }
+ }
+ const observer=new IntersectionObserver(items=>{
+  for(const entry of items)update(entry.target,entry.isIntersecting)
+ },{rootMargin:'320px 0px'});
+ // Keep keyboard focus while a figure scrolls offscreen, then free it on blur.
+ const blur=e=>{
+  const el=e.target.closest('.inlineMedia');
+  if(el)queueMicrotask(()=>{if(!nearby.has(el))update(el,false)})
+ };
+ prose.addEventListener('focusout',blur);
+ for(const el of prose.querySelectorAll('.inlineMedia'))observer.observe(el);
+ return ()=>{
+  closed=true;observer.disconnect();prose.removeEventListener('focusout',blur);
+  for(const widget of active.values())widget.dispose();
+  active.clear()
  }
 }
