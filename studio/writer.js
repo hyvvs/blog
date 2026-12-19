@@ -48,11 +48,11 @@ function createWriter(parent,source,toggle,changed){
    label.textContent=alt||'Add description';action.textContent='Edit';
    label.title=action.title='Edit description or remove figure';
    label.onclick=action.onclick=()=>edit(box);action.setAttribute('aria-label','Edit figure');
-   caption.append(label,action);figure.append(caption);
+   caption.append(label,mover.attach(box,screen,kind),action);figure.append(caption);
    const measure=new ResizeObserver(()=>view.requestMeasure());measure.observe(box);
    let dispose;
    if(kind==='image'){
-    const img=new Image();img.alt=alt;img.referrerPolicy='no-referrer';img.loading='lazy';
+    const img=new Image();img.draggable=false;img.alt=alt;img.referrerPolicy='no-referrer';img.loading='lazy';
     img.onerror=()=>{screen.textContent='Image unavailable. Check the file or sign in again.'};
     img.src=src;screen.append(img)
    }else{
@@ -117,6 +117,7 @@ function createWriter(parent,source,toggle,changed){
   EditorView.lineWrapping,placeholder(source.placeholder),
   EditorView.contentAttributes.of({'aria-label':'Body in Markdown',spellcheck:'false',autocapitalize:'off'}),
   EditorView.updateListener.of(update=>{
+   if(update.docChanged||update.startState.field(media)!==update.state.field(media))mover.cancel();
    if(update.docChanged){
     source.value=update.state.doc.toString();changed(source.value)
    }
@@ -125,9 +126,10 @@ function createWriter(parent,source,toggle,changed){
  ];
  const state=doc=>EditorState.create({doc,extensions});
  const view=new EditorView({parent,state:state(source.value)});
+ const mover=figureMover(view,parent,current);
  source.hidden=true;parent.hidden=false;
  function reset(){
-  view.setState(state(source.value));syncMode(view.state)
+  mover.cancel();view.setState(state(source.value));syncMode(view.state)
  }
  function select(){
   const {from,to}=view.state.selection.main;

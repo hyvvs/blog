@@ -484,8 +484,16 @@ test('Sandboxed Studio preview carries its own fonts, CSS and reader without aut
 function writerTools(){
  const mod={exports:{}};
  new Function('module','exports',read('vendor/marked.min.js'))(mod,mod.exports);
- const {writingFigures,changeDescription}=new Function(read('studio/figures.js')+'\nreturn {writingFigures,changeDescription}')();
- return {scan:s=>writingFigures(s,mod.exports.lexer),changeDescription}
+ const {writingFigures,changeDescription,figureLocations,moveFigure}=new Function(read('studio/figures.js')+
+  '\nreturn {writingFigures,changeDescription,figureLocations,moveFigure}')();
+ const {lexer}=mod.exports;
+ const layout=(s,from)=>figureLocations(s,from,lexer);
+ const move=(plan,slot)=>{
+  const change=moveFigure(plan,slot,lexer);
+  if(!change)return plan.body;
+  return change.changes.reduceRight((s,c)=>s.slice(0,c.from)+c.insert+s.slice(c.to),plan.body)
+ };
+ return {scan:s=>writingFigures(s,lexer),changeDescription,layout,move}
 }
 test('Write shows media from actual paragraphs with original document offsets',()=>{
  const {scan}=writerTools();
@@ -517,9 +525,47 @@ test('The visual editing bundle stays in the authorized Studio and out of public
  const r=await lib.handle(request(url),db,true);
  assert.equal(r.status,200);assert.match(r.headers.get('Content-Type'),/javascript/);
  const source=await r.text();new Function(source);
- for(const name of ['createWriter','paintStanding','createLead','writingFigures'])assert.ok(source.includes('function '+name+'('));
+ for(const name of ['createWriter','paintStanding','createLead','writingFigures','figureMover'])assert.ok(source.includes('function '+name+'('));
  assert.ok(!Object.keys(lib.resources).some(k=>/writer|codemirror/.test(k)));
  const html=await (await lib.handle(request('studio/'),db,true)).text();
  assert.match(html,/src="\/studio\/writer.js"/);
  assert.ok(html.includes('id="bodyField"')&&html.includes('id="markup"'))
+});
+
+test('Write moves each figure to every block gap without changing captions or text',()=>{
+ const {layout,move}=writerTools();
+ const parts=['## First','![Still](images/a.png "Title")','Two lines\nin a paragraph.',
+  '![Loop](images/k.gif)','![Loop](media:images/v.mp4)','![Loop](media:images/v.webm)',
+  '![View \\[2\\]](media:images/m.glb)','![Waves](simulation:wave)','![Knot](simulation:knot)','Last.'];
+ const text=parts.join('\n\n')+'\n\n';
+ for(const [i,raw] of parts.entries()){
+  if(!raw.startsWith('!'))continue;
+  const plan=layout(text,text.indexOf(raw));
+  assert.equal(plan.index,i);
+  for(let slot=0;slot<=parts.length;slot++){
+   const expected=parts.slice();
+   expected.splice(i,1);expected.splice(slot>i?slot-1:slot,0,raw);
+   assert.equal(move(plan,slot),expected.join('\n\n')+'\n\n')
+  }
+ }
+});
+test('Repeated uploads move by occurrence and code, lists, quotes and tables stay whole',()=>{
+ const {layout,move,scan}=writerTools();
+ const raw='![One][fig]',start='[fig]: images/a.png\n\n';
+ const parts=[raw,'~~~md\n'+raw+'\n~~~','- One\n- Two','> Quote\n> More',raw,'| A | B |\n| - | - |\n| a | b |','End'];
+ const text=start+parts.join('\n\n');
+ const plan=layout(text,text.lastIndexOf(raw));
+ assert.equal(plan.index,4);assert.equal(plan.blocks.length,7);
+ const out=move(plan,7);assert.equal(out,start+[...parts.slice(0,4),...parts.slice(5),raw].join('\n\n'));
+ assert.deepEqual(scan(out).map(f=>f.src),['/images/a.png','/images/a.png']);
+ assert.equal(layout(text,text.indexOf(raw,text.indexOf('~~~'))),null)
+});
+test('Drop guards preserve incomplete Markdown and separate neighboring blocks',()=>{
+ const {layout,move}=writerTools(),media='![Waves](simulation:wave)';
+ const text=media+'\n\nBefore.\n\n~~~js\n// unfinished';
+ const plan=layout(text,0);
+ assert.throws(()=>move(plan,3),/unfinished/);
+ for(const slot of [0,1,-1,4,0.5])assert.equal(move(plan,slot),text);
+ const tight='## Heading\nText.\n\n'+media;
+ assert.equal(move(layout(tight,tight.indexOf(media)),1),'## Heading\n\n'+media+'\n\nText.')
 });

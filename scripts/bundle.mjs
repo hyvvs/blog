@@ -14,7 +14,7 @@ export function bundle(embedded=false){
  // same standing-wave renderer, figure controls and Markdown lexer.
  const waves=read('theme/waves.js');
  files['assets/app.js'].text=waves+'\n'+files['assets/app.js'].text;
- const writer=['vendor/codemirror.js','vendor/marked.min.js','theme/waves.js','theme/leads.js','studio/figures.js','studio/writer.js'].map(read).join('\n;\n');
+ const writer=['vendor/codemirror.js','vendor/marked.min.js','theme/waves.js','theme/leads.js','studio/figures.js','studio/reorder.js','studio/writer.js'].map(read).join('\n;\n');
  const samples=JSON.parse(read('examples/posts.json'));
  for(const p of samples){
   const filename=path.join(root,'reference-images',p.slug+'.jpg');
