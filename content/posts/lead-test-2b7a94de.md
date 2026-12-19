@@ -5,8 +5,8 @@ collection: "Lab"
 slug: "lead-test-2b7a94de"
 draft: false
 summary: "This temporary article checks how After Hours displays different kinds of lead media."
-alt: "A vibrating lattice of standing waves"
-interactive: "wave"
+alt: "A trefoil drawn with blue rings"
+interactive: "knot"
 ---
 
 ## Publishing check
