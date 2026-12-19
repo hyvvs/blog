@@ -17,10 +17,10 @@ function parsePost(raw, filename){
  const slug=m.slug||filename.replace(/\.md$/,'');
  const g=groups.findIndex(k=>k.toLowerCase()===String(m.collection||'Writing').toLowerCase());
  if(!safeSlug.test(slug)||g<0||!/^\d{4}-\d\d-\d\d$/.test(m.date)||!Number.isFinite(Date.parse(m.date)))throw Error('Check slug, collection or date in '+filename);
- return {key:slug,slug,g,name:m.title||'',date:m.date,dek:m.summary||'',note:m.note||'',draft:m.draft==='true',image:m.image||'',alt:m.alt||'',credit:m.credit||'',source:m.source||'',wave:m.interactive==='wave',repo:m.repo||'',demo:m.demo||'',body:lines.join('\n').trim(),attachments:{}};
+ return {key:slug,slug,g,name:m.title||'',date:m.date,dek:m.summary||'',note:m.note||'',draft:m.draft==='true',image:m.image||'',asset:m.lead||'',knot:m.interactive==='knot',alt:m.alt||'',credit:m.credit||'',source:m.source||'',wave:m.interactive==='wave',repo:m.repo||'',demo:m.demo||'',body:lines.join('\n').trim(),attachments:{}};
 }
 function writePost(p){
- const fields={title:p.name,date:p.date,collection:groups[p.g],slug:p.slug,draft:!!p.draft,summary:p.dek,image:p.image,alt:p.alt,credit:p.credit,source:p.source,note:p.note,interactive:p.wave?'wave':'',repo:p.repo,demo:p.demo};
+ const fields={title:p.name,date:p.date,collection:groups[p.g],slug:p.slug,draft:!!p.draft,summary:p.dek,image:p.image,lead:p.asset,alt:p.alt,credit:p.credit,source:p.source,note:p.note,interactive:p.wave?'wave':p.knot?'knot':'',repo:p.repo,demo:p.demo};
  return '---\n'+Object.entries(fields).filter(([,v])=>v!==undefined&&v!=='').map(([key,v])=>key+': '+JSON.stringify(v)).join('\n')+'\n---\n\n'+p.body.trim()+'\n';
 }
 const imagePath = /^images\/[a-zA-Z0-9_.-]+\.(?:avif|gif|png|jpe?g|webp)$/i;
@@ -59,11 +59,12 @@ function renderMarkdown(raw,base,images){
  };
  return parser.parse(raw,{gfm:true,renderer:r});
 }
-// Collect only images that the Markdown renderer would actually display.
+// Collect the selected lead and only images that Markdown would actually display.
 // This includes reference definitions and titles, but excludes code samples.
 function postImages(post){
  const images=new Set();
  if(imagePath.test(post.image))images.add(post.image);
+ if(leadPath.test(post.asset))images.add(post.asset);
  renderMarkdown(post.body,'/',images);
  return images;
 }
@@ -84,14 +85,18 @@ function transform(data,base,opts={}){
  for(const p of items){
    if(!safeSlug.test(p.slug)||seen.has(p.slug))throw Error('Duplicate or invalid post link: '+p.slug);
    seen.add(p.slug);
-   const img=pictureURL(p.image,base),id=img?'pic-'+p.slug:p.wave?'wave':'none';
+   validateLead(p);
+   const img=pictureURL(p.image,base);
+   const kind=p.knot?'knot':p.asset?(/\.glb$/i.test(p.asset)?'model':'video'):'';
+   const lead=kind?{kind,src:p.asset?base+p.asset:'',alt:p.alt||p.name,credit:p.credit||'',source:/^https:\/\//.test(p.source)?p.source:''}:undefined;
+   const id=lead?'lead-'+p.slug:img?'pic-'+p.slug:p.wave?'wave':'none';
    if(img)pics[id]=[img,p.credit||p.alt||'Lead image',/^https:\/\//.test(p.source)?p.source:null,p.alt||p.name];
    const raw=p.body.trim(),parts=raw.split(/\n\s*\n/),first=parts[0]||'';
    const lift=!p.dek&&first&&first.length<235&&!/^[#>*|+~\x60-]|[\[\]*_<>\x60$]/.test(first);
    const dek=p.dek||(lift?first:'');
    const excerpt=dek||raw.replace(/[#*_\[\]~>|\x60]/g,'').slice(0,180)||p.name;
    const html=renderMarkdown(lift?parts.slice(1).join('\n\n'):raw,base);
-   posts.push({name:p.name,slug:p.slug,label:groups[p.g],g:p.g,date:p.date,html,dek,excerpt,note:p.note,id,repo:/^https:\/\//.test(p.repo)?p.repo:'',demo:/^https:\/\//.test(p.demo)?p.demo:'',minutes:Math.max(1,Math.ceil(raw.split(/\s+/).length/220))});
+   posts.push({name:p.name,slug:p.slug,label:groups[p.g],g:p.g,date:p.date,html,dek,excerpt,note:p.note,id,lead,repo:/^https:\/\//.test(p.repo)?p.repo:'',demo:/^https:\/\//.test(p.demo)?p.demo:'',minutes:Math.max(1,Math.ceil(raw.split(/\s+/).length/220))});
  }
  posts.sort((a,b)=>b.date.localeCompare(a.date)||a.slug.localeCompare(b.slug));
  return {avatar:data.avatar?base+profilePhoto(data.avatar):'',links:profileLinks(data.links),author:data.author||'hyvvs',bio:data.bio||(example?'I build small instruments and draw what I can’t see. These are my projects, reading notes and unfinished experiments.':''),posts,pics,example,editor:!!opts.editor,base};
@@ -107,9 +112,10 @@ function page(d,route,root){
  const e=escapeText,tag=d.posts.find(p=>route==='posts/'+p.slug+'/');
  const title=(tag?.name||'After Hours')+' / '+d.author;
  const pic=tag&&d.pics[tag.id];
- const head='<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><base href="'+e(d.base)+'"><title>'+e(title)+'</title><meta name="description" content="'+e(tag?.excerpt||d.bio||title)+'"><link rel="canonical" href="'+e(root+route)+'"><meta property="og:title" content="'+e(title)+'"><link rel="alternate" type="application/rss+xml" href="feed.xml"><link rel="stylesheet" href="assets/style.css"><link rel="icon" href="assets/mark.svg">';
+ const assets=d.preview?'/assets/':'assets/';
+ const head='<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><base href="'+e(d.base)+'"><title>'+e(title)+'</title><meta name="description" content="'+e(tag?.excerpt||d.bio||title)+'"><link rel="canonical" href="'+e(root+route)+'"><meta property="og:title" content="'+e(title)+'"><link rel="alternate" type="application/rss+xml" href="feed.xml"><link rel="stylesheet" href="'+assets+'style.css"><link rel="icon" href="'+assets+'mark.svg">';
  if(!d.posts.length)return head+'<main><header><span class="slash"></span><div class="inline">'+(d.avatar?'<span class="stamp"><img src="'+e(d.avatar)+'" alt=""></span>':'')+'<b>'+e(d.author)+'</b></div></header><h1 id="headline">After Hours</h1><p>'+e(d.bio||'Projects, writing, studies and experiments.')+'</p>'+(d.editor?'<a href="studio/">Open Studio</a>':'')+'</main></html>';
  const fallback=tag?'<h1>'+e(tag.name)+'</h1><p>'+e(tag.dek)+'</p>'+(pic?'<img style="max-width:100%" src="'+e(pic[0])+'" alt="'+e(pic[3])+'">':'')+tag.html:d.posts.map(p=>'<p><a href="posts/'+p.slug+'/">'+e(p.name)+'</a></p>').join('');
  const math=d.posts.some(p=>p.html.includes('$$')||p.html.includes('\\('))?'<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.22/dist/katex.min.css"><script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.22/dist/katex.min.js"></script><script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.22/dist/contrib/auto-render.min.js"></script>':'';
- return head+math+'<noscript><style>#root,#frame{display:none}</style><main><p><a href="./">Index</a></p>'+fallback+'</main></noscript>'+shell+'<script type="application/json" id="payload">'+serialize(d)+'</script><script defer src="assets/app.js"></script></html>';
+ return head+math+'<noscript><style>#root,#frame{display:none}</style><main><p><a href="./">Index</a></p>'+fallback+'</main></noscript>'+shell+'<script type="application/json" id="payload">'+serialize(d)+'</script>'+(d.posts.some(p=>p.lead)?'<script defer src="'+assets+'leads.js"></script>':'')+'<script defer src="'+assets+'app.js"></script></html>';
 }

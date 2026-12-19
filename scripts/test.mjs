@@ -377,3 +377,65 @@ test('Private preview renders B2.2 and isolates read-only rendering from admin r
  assert.equal((await payload('?examples=1')).example,true);
  assert.equal((await payload('','owner')).editor,true);
 });
+
+function sampleGLB(override={}){
+ const mesh=new Float32Array([0,0,0,1,0,0,0,1,0]),bytes=mesh.byteLength;
+ const doc={asset:{version:'2.0'},scene:0,scenes:[{nodes:[0]}],nodes:[{mesh:0}],
+ meshes:[{primitives:[{attributes:{POSITION:0}}]}],buffers:[{byteLength:bytes}],bufferViews:[{buffer:0,byteLength:bytes}],
+ accessors:[{bufferView:0,componentType:5126,count:3,type:'VEC3',min:[0,0,0],max:[1,1,0]}],...override};
+ const json=JSON.stringify(doc),n=(json.length+3)&~3;
+ const b=Buffer.alloc(28+n+bytes,32);b.write('glTF');b.writeUInt32LE(2,4);b.writeUInt32LE(b.length,8);
+ b.writeUInt32LE(n,12);b.write('JSON',16);b.write(json,20);b.writeUInt32LE(bytes,20+n);b.write('BIN\0',24+n);
+ Buffer.from(mesh.buffer).copy(b,28+n);return b
+}
+test('Lead picker, interactive front matter and lazy viewer assets',async t=>{
+ const {db}=temporary(t),get=async path=>await lib.handle(request(path),db,true);
+ const studio=await (await get('studio/')).text();
+ for(const kind of ['Image','Animation','3D model','Interactive','Standing waves','Torus knot'])assert.ok(studio.includes(kind));
+ for(const file of ['leads.js','model.js']){
+  const r=await get('assets/'+file);assert.equal(r.status,200);new Function(await r.text())
+ }
+ for(const lead of [{knot:true},{wave:true},{asset:'images/a.glb'},{asset:'images/a.mp4'},{asset:'images/a.webm'}]){
+  const p={...sample,draft:false,image:'',...lead};
+  const parsed=lib.parsePost(lib.writePost(p),'a-note.md');
+  for(const key of Object.keys(lead))assert.equal(parsed[key],lead[key]);
+  const data=lib.transform({entries:[parsed]},'/blog/'),html=lib.page(data,'posts/a-note/','https://journal.test/blog/');
+  if(lead.wave){assert.equal(data.posts[0].id,'wave');assert.doesNotMatch(html,/assets\/leads\.js/)}
+  else{
+   assert.match(html,/assets\/leads\.js/);
+   assert.equal(data.posts[0].lead.kind,lead.knot?'knot':lead.asset.endsWith('.glb')?'model':'video');
+   assert.equal(data.posts[0].lead.src,lead.asset?'/blog/'+lead.asset:'')
+  }
+ }
+ for(const p of [{...sample,knot:true},{...sample,image:'',asset:'../images/a.glb'},{...sample,image:'',asset:'https://test.site/a.glb'}])
+  assert.throws(()=>lib.validateEntry(p));
+});
+test('Only self-contained model uploads can become leads, never inline figures or portraits',async t=>{
+ const {db}=temporary(t);
+ const upload=(body,mime='model/gltf-binary')=>lib.handle(new Request('https://journal.test/api/upload',{method:'POST',headers:{Origin:'https://journal.test','X-After-Hours':'studio','Content-Type':mime},body}),db,true);
+ for(const bad of [Buffer.from('bad'),sampleGLB({images:[{uri:'https://example.test/x'}]}),sampleGLB({extensionsUsed:['KHR_draco_mesh_compression']}),sampleGLB({buffers:[{uri:'part.bin'}]}),sampleGLB({bufferViews:[{buffer:0,byteLength:9000}]})])
+  assert.equal((await upload(bad)).status,400);
+ const {path}=await (await upload(sampleGLB())).json();assert.match(path,/\.glb$/);
+ assert.equal((await lib.handle(request(path),db,false)).status,404);
+ assert.throws(()=>lib.applyAction(db.read(),{kind:'profile',revision:db.read().revision,avatar:path}));
+ const p={...sample,image:'',asset:path,draft:false,body:'![bad](images/unused.glb)'};
+ db.write(db.read(),{kind:'save',revision:db.read().revision,post:p});
+ const publicFile=await lib.handle(request(path),db,false);
+ assert.equal(publicFile.headers.get('Content-Type'),'model/gltf-binary');
+ assert.deepEqual(Buffer.from(await publicFile.arrayBuffer()),sampleGLB());
+ assert.deepEqual([...lib.postImages(p)],[path]);
+ assert.equal((await upload(sampleGLB(),'video/mp4')).status,400)
+});
+test('Video byte ranges, private media and replacement in one GitHub update',async t=>{
+ const {db}=temporary(t),git=gitMock(),movie=Buffer.from('0000ftypisom123456');
+ const path='images/test.mp4',model='images/mesh.glb';
+ db.put(path,movie);db.put(model,sampleGLB());
+ const range=(bytes)=>lib.handle(new Request('https://journal.test/'+path,{headers:{Range:bytes}}),db,true);
+ const piece=await range('bytes=4-7');assert.equal(piece.status,206);assert.equal(await piece.text(),'ftyp');
+ assert.equal((await range('bytes=123-')).status,416);assert.equal(await (await range('bytes=-3')).text(),'456');
+ const send=(change,previous={})=>lib.publishTree({author:'A',posts:{'a-note':lib.writePost({...sample,image:'',draft:false,...change})}},db,previous,git.api,()=>{});
+ const a=await send({asset:path});assert.ok(git.remote.has('content/'+path));assert.ok(!git.remote.has('content/'+model));
+ const b=await send({asset:model},a.owned);assert.ok(!git.remote.has('content/'+path));assert.ok(git.remote.has('content/'+model));
+ const c=await send({knot:true},b.owned);assert.ok(!git.remote.has('content/'+model));
+ await send({knot:true,draft:true},c.owned);assert.ok(!git.remote.has('content/posts/a-note.md'))
+});

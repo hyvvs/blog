@@ -42,6 +42,7 @@ dialog{background:#101112;color:#f5f5f5;border:1px solid #414346;width:min(92%,5
 #msg .warn{border-left:2px solid #e8bc78;padding-left:12px;color:#edcc9d;overflow-wrap:anywhere}
 #msg li{margin:8px 0;font-size:15px;overflow-wrap:anywhere}
 #msg ol{padding-left:20px}
+.leadChoice:first-child{margin-top:20px}#buttons:empty{display:none}.leadChoice{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;border-top:1px solid var(--hair);padding:16px 10px;font-size:19px;letter-spacing:-.03em}.leadChoice small{text-align:right;max-width:60%;font-size:10px}.leadChoice:last-of-type{border-bottom:1px solid var(--hair)}.leadChoice:hover,.leadChoice:focus-visible{background:#eee;color:#080909}.leadChoice:is(:hover,:focus-visible) small{color:#333}#attach video{width:100%;height:86px;object-fit:contain}#attach{text-align:center}#attach .cap{color:#ccc;line-height:1.55}.leadHint{font-size:14px;color:#b1b2b4;line-height:1.5}
 </style>
 <div class="top"><div class="brand"><i class="slash"></i><span id="brandname">After Hours</span><small>Editor</small><button id="showRail">Posts +</button></div><div class="switch"><button id="write" class="on">Write</button><button id="view">Preview</button></div><div class="actions"><button id="backups">Backup</button><button id="export" class="light">Save post</button></div></div>
 <div class="work" id="workspace">
@@ -54,12 +55,12 @@ dialog{background:#101112;color:#f5f5f5;border:1px solid #414346;width:min(92%,5
 <label><span class="cap">Date</span><input id="date" type="date"></label>
 <label><span class="cap">Status</span><select id="status"><option>Draft</option><option>Published</option></select></label>
 </div>
-<div class="lead"><div><button id="attach" aria-label="Change lead image"></button><button id="remove">Remove</button></div><textarea id="intro" rows="3" placeholder="Optional introduction. Leave blank to use an excerpt." aria-label="Introduction" maxlength="350"></textarea></div>
+<div class="lead"><div><button id="attach" aria-label="Change lead image or media" aria-haspopup="dialog"></button><button id="remove">Remove</button></div><textarea id="intro" rows="3" placeholder="Optional introduction. Leave blank to use an excerpt." aria-label="Introduction" maxlength="350"></textarea></div>
 <div class="tabs"><button data-kind="h">Heading</button><button data-kind="b"><b>Bold</b></button><button data-kind="code">Code</button><button data-kind="table">Table</button><button id="inside">+ Image</button><small>Markdown</small></div>
 <textarea id="bodyField" aria-label="Body in Markdown" spellcheck="false" placeholder="Start writing here…" rows="8"></textarea>
 <details id="extras"><summary>Post link, image description &amp; margin note</summary>
 <label><span class="cap">Post link</span><input id="slug" placeholder="Generated on first save"></label>
-<label><span class="cap">Image description</span><input id="alt"></label><label><span class="cap">Image credit</span><input id="credit"></label>
+<label><span class="cap">Lead description</span><input id="alt"></label><label><span class="cap">Lead credit</span><input id="credit"></label>
 <label><span class="cap">Repository URL</span><input id="repo" type="url"></label><label><span class="cap">Demo URL</span><input id="demo" type="url"></label><label><span class="cap">Margin note</span><textarea rows="3" id="note"></textarea></label>
 <p class="hint">A post link stays the same when you change the title. Choose it before your first save.</p></details>
 <div class="foot"><button id="erase" class="textbtn">Delete post</button><button id="md" class="border">Download Markdown ↓</button></div>

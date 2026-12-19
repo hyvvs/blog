@@ -75,3 +75,15 @@ dialog{background:#0b0b0c;color:#eee;width:min(550px,94%);border:1px solid #555;
 #large img.zoomed{object-fit:none;width:auto;height:auto;max-width:none;max-height:none;min-width:100%;min-height:100%;cursor:zoom-out}
 #large img{cursor:zoom-in}#large>div{position:sticky;top:0;background:#030303;z-index:2}
 @media(max-width:600px){header nav button.mono,#feature .mono{font-size:11px}footer{gap:18px}}
+
+.layer.rich video{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
+.layer.rich :is(video,canvas){transition:filter .76s,scale .85s var(--ease)}
+#front .rich :is(video,canvas){filter:saturate(.17) contrast(1.13) brightness(.89);scale:1.025}
+#front #frame:hover .rich :is(video,canvas){scale:1.065;filter:saturate(.65) contrast(1.06)}
+#paper .rich .live{touch-action:none}
+.rich :focus-visible{outline:1px solid #afdfff;outline-offset:-3px}
+.rich .mediaError{max-width:80%;color:#bbb;text-align:center;overflow-wrap:anywhere}
+#leadControls{display:flex;align-items:center;gap:12px 18px;flex-wrap:wrap;padding-top:14px}
+#leadControls button{font:13px Mono;min-height:32px;border-bottom:1px solid #777;padding-bottom:6px}
+#leadControls button[aria-label]{font-size:19px;min-width:32px;text-align:center}
+@media (prefers-reduced-motion:reduce){.layer.rich :is(video,canvas){transition:none}}

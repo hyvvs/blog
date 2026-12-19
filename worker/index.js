@@ -1,5 +1,5 @@
 // The same handler serves the private deployment and the local Markdown checkout.
-const types={png:'image/png',jpg:'image/jpeg',jpeg:'image/jpeg',gif:'image/gif',webp:'image/webp',avif:'image/avif',svg:'image/svg+xml',css:'text/css',ttf:'font/ttf',js:'application/javascript',xml:'application/rss+xml'};
+const types={mp4:'video/mp4',webm:'video/webm',glb:'model/gltf-binary',png:'image/png',jpg:'image/jpeg',jpeg:'image/jpeg',gif:'image/gif',webp:'image/webp',avif:'image/avif',svg:'image/svg+xml',css:'text/css',ttf:'font/ttf',js:'application/javascript',xml:'application/rss+xml'};
 const fileType=key=>types[key.split('.').pop().toLowerCase()]||'application/octet-stream';
 const result=(content,type='text/plain',status=200,cache='private, no-store')=>new Response(content,{status,headers:{'Content-Type':type,'Cache-Control':cache,'X-Content-Type-Options':'nosniff','Referrer-Policy':'strict-origin-when-cross-origin'}});
 const dataResponse=data=>result(JSON.stringify(data),'application/json');
@@ -8,6 +8,7 @@ function validateEntry(p){
  if(!safeSlug.test(p.slug)||!Number.isInteger(p.g)||!groups[p.g])throw Error('Choose a valid collection and a lowercase link.');
  for(const k of ['name','body','date','slug','note','dek','image','alt','credit','source','demo','repo'])if(typeof (p[k]??'')!=='string')throw Error('Invalid '+k);
  if(!p.name.trim()||!p.body.trim()||!/^\d{4}-\d\d-\d\d$/.test(p.date)||!Number.isFinite(Date.parse(p.date)))throw Error('Add a title, body and date.');
+ validateLead(p);
  if(p.image&&!pictureURL(p.image,'/'))throw Error('Use an uploaded lead image or HTTPS URL.');
  if(p.body.length>750000)throw Error('This post is too large. Upload images separately.');
 }
@@ -49,7 +50,7 @@ function storeFor(bucket){
   put:(name,buf)=>bucket.put('journal/'+name,buf),
   async media(cursor){
    const page=await bucket.list({prefix:'journal/images/',limit:50,cursor});
-   const items=page.objects.map(o=>({path:o.key.slice(8),size:o.size})).filter(o=>imagePath.test(o.path));
+   const items=page.objects.map(o=>({path:o.key.slice(8),size:o.size})).filter(o=>isMedia(o.path));
    return {items,next:page.truncated?page.cursor:''}
   },
   sample:async name=>(await bucket.get(name))?.body,
@@ -92,10 +93,11 @@ async function handle(request,storage,authorized,local=false,github=null,example
   if(request.method!=='POST'||request.headers.get('Origin')!==u.origin||request.headers.get('X-After-Hours')!=='studio')return result('Not allowed','text/plain',403);
   if(path==='api/github'&&github)return dataResponse(await github.action(await request.json(),u.origin));
   if(path==='api/upload'){
-   const ext={'image/jpeg':'jpg','image/png':'png','image/gif':'gif','image/avif':'avif','image/webp':'webp'}[request.headers.get('Content-Type')];
-   if(!ext)return result('Unsupported image','text/plain',400);
+   const ext={'video/mp4':'mp4','video/webm':'webm','model/gltf-binary':'glb','image/jpeg':'jpg','image/png':'png','image/gif':'gif','image/avif':'avif','image/webp':'webp'}[request.headers.get('Content-Type')];
+   if(typeof ext!=='string')return result('Unsupported media','text/plain',400);
    const buf=await request.arrayBuffer();
    if(buf.byteLength>15000000)return result('Maximum image size is 15 MB.','text/plain',400);
+   try{validateMedia(ext,buf)}catch(e){return result(e.message,'text/plain',400)}
    const name='images/'+crypto.randomUUID()+'.'+ext;
    await storage.put(name,buf);return dataResponse({path:name})
   }
@@ -120,9 +122,24 @@ async function handle(request,storage,authorized,local=false,github=null,example
  if(!['GET','HEAD'].includes(request.method))return result('Not allowed','text/plain',405);
  if(path==='favicon.ico')return Response.redirect(u.origin+'/assets/mark.svg',302);
  const library=fromFiles(await storage.read());
- if(imagePath.test(path)){
+ if(isMedia(path)){
   if(!authorized&&!isPublicImage(library,path))return result('Not found','text/plain',404);
-  const file=await storage.get(path);return file?result(file,fileType(path),200,'private, max-age=3600'):result('Not found','text/plain',404);
+  const file=await storage.get(path);
+  if(!file)return result('Not found','text/plain',404);
+  if(!/\.(mp4|webm)$/i.test(path))return result(file,fileType(path),200,'private, max-age=3600');
+  // Serve single ranges for mobile video clients, also on the local disk adapter.
+  const data=await new Response(file).arrayBuffer(),size=data.byteLength;
+  const range=/^bytes=(\d*)-(\d*)$/.exec(request.headers.get('Range')||'');
+  let start=0,end=size-1;
+  if(range){
+   start=range[1]?Number(range[1]):Math.max(0,size-Number(range[2]));
+   if(range[1]&&range[2])end=Math.min(end,Number(range[2]));
+   if(start>end)return new Response(null,{status:416,headers:{'Content-Range':'bytes */'+size}})
+  }
+  const resp=result(request.method==='HEAD'?null:new Uint8Array(data,start,end-start+1),fileType(path),range?206:200);
+  resp.headers.set('Accept-Ranges','bytes');resp.headers.set('Content-Length',String(end-start+1));
+  if(range)resp.headers.set('Content-Range','bytes '+start+'-'+end+'/'+size);
+  return resp;
  }
  // The feed always follows published posts, including while the reader shows examples.
  if(path==='feed.xml')return result(rss(transform(library,'/'),u.origin+'/'),'application/rss+xml; charset=utf-8');

@@ -7,12 +7,35 @@ A personal technical journal and portfolio for **hyvvs**. Projects, Writing, Stu
 Open your private Studio bookmark at `/studio/` on the protected Cloudflare Worker. Sign in with the approved Cloudflare account. The application allows one verified email through the Cloudflare identity provider for 24 hours. On a phone, **Posts +** opens the sidebar.
 
 1. Choose **Author profile** and enter the public byline, bio and up to six HTTPS links. Use **Upload photo** to preview a circular portrait. **Change photo** replaces it and **Remove** restores initials. The browser sends a square copy up to 512 pixels wide when you save. The byline and About view share that photo. The site wordmark remains hyvvs. With automatic publishing enabled, **Save profile** commits the profile and photo even before your first article.
-2. Choose **+ New**, a collection and a date. Write Markdown. Add a lead image or use **+ Image** for inline figures. Set the permanent link, image description, margin note and project links before the first save.
+2. Choose **+ New**, a collection and a date. Write Markdown. Choose a lead or use **+ Image** for inline figures. Set the permanent link, image description, margin note and project links before the first save.
 3. **Save draft** keeps the entry in private storage. Save before closing the tab. **Preview** and **Phone width** show the article in the reader.
-4. Choose **Published** and **Publish**. Studio saves to R2, sends published Markdown and referenced uploads to GitHub and starts the Pages workflow. Check **GitHub status**. A commit means GitHub accepted the files. **Live on Pages** means the deployed revision matches. Reopen the status to refresh or use **Check Pages builds** to inspect the workflow.
+4. Choose **Published** and **Publish**. Studio saves to R2, sends published Markdown and referenced media to GitHub and starts the Pages workflow. Check **GitHub status**. A commit means GitHub accepted the files. **Live on Pages** means the deployed revision matches. Reopen the status to refresh or use **Check Pages builds** to inspect the workflow.
 5. **Update live** keeps the saved slug. To withdraw a post choose **Draft → Unpublish**. **Delete post** removes the saved entry. Both remove formerly live writing from the next successful build. Previously public files remain in Git history, caches and any copies already made.
 
 A future date keeps an entry off GitHub until **Sync now** or another publication on or after that UTC date. The daily build only sees files already on GitHub. **Browse examples** opens the separate eleven-entry B2.2 journal at `/?examples=1`, including after real entries exist. The public homepage intentionally stays minimal until there is real writing.
+
+## Choosing a lead
+
+Click **+ Lead image** next to the introduction. On a saved post, click its current thumbnail or label. Choose one option below. **Remove** returns the article to a text lead and keeps the file in your private media library.
+
+| Option | Choose | Reader experience |
+| --- | --- | --- |
+| Image | JPEG, PNG, WebP or AVIF | The existing image treatment on the index, full colour and enlargement in the article. |
+| Animation | GIF, animated WebP, MP4 or WebM | Animated images play as supplied. Video loops muted and has a Play or Pause button in the article. |
+| 3D model | A single self-contained GLB | The model turns slowly. Drag to rotate, use − or + to zoom, or select Reset to return to the starting view. If the file contains animation clips, the first clip plays. |
+| Interactive | Standing waves or Torus knot | Both use the built-in renderer. Waves offers Change mode. The knot switches between three and five crossings. |
+
+1. Select the lead. **Interactive** needs no file. For a file, wait for the upload to finish. Studio accepts up to 15 MB per file. Smaller files load faster on phones.
+2. Open **Post link, image description & margin note** and add a short lead description and any credit. Explain what to look for in the introduction. Use **+ Image** in the writing toolbar for inline figures.
+3. Choose **Preview**, then **Phone width**. Open a post to use its controls. The index and collection artwork still open the article. In a model or knot, focus the canvas and use the arrow keys to rotate, + and − to zoom, Space to pause or play and Home to reset. Reduced motion starts videos and simulations paused. GIF and WebP playback is controlled by the browser.
+4. Save as a draft or publish as usual. To change a published lead, replace it and choose **Update live**. The article URL stays the same. A file shared by other public posts stays online until the last reference is withdrawn.
+
+### Preparing your files
+
+- **3D** — Export glTF 2.0 as binary **.glb** with a visible mesh and embedded PNG, JPEG or WebP textures. In Blender, choose **File → Export → glTF 2.0**, choose **glTF Binary (.glb)** and turn off compression. Keep the mesh simple. External files, Draco, Meshopt and KTX2 are unsupported. If the viewer cannot display a model, check that WebGL 2 is available and try an uncompressed export. Use an image or short video when a particular rendering must look identical on every device.
+- **Video** — Use a short seamless loop. An MP4 with H.264 video is a good starting point. Remove audio tracks before uploading if they contain anything private. Muting playback leaves the original file intact. If playback fails, re-export the clip and check both preview widths.
+- **Reuse** — Choose **Markdown & backups → Uploaded media** to download a file, see its uses or reuse it as a lead. Only images can be inserted as inline figures. A private ZIP includes hosted uploads, even unused ones. On import, select the unused-files option if you want those too. Models and videos cannot travel inside a Markdown-only download. Use a ZIP to move the files.
+- **Privacy** — Publish only media you can share publicly. Git history retains previous uploads. Inspect the original files for authoring metadata, audio and embedded resources before publishing.
 
 ## Connect GitHub once
 
@@ -26,7 +49,7 @@ If GitHub is unavailable, the private save survives. Use **Retry sync**. If the 
 
 ## Backup, restore and recovery
 
-- Save pending edits. **Markdown & backups → Uploaded images** lets you review, download and reuse uploads. **Private backup** contains saved posts, drafts, the profile, the profile photo, linked uploads and unused hosted uploads. Keep the ZIP encrypted outside this public repository. Remote HTTPS images are links. **Published ZIP** contains only the profile, due published posts and the local images they display.
+- Save pending edits. **Markdown & backups → Uploaded media** lets you review, download and reuse uploads. **Private backup** contains saved posts, drafts, the profile, the profile photo, linked uploads and unused hosted uploads. Keep the ZIP encrypted outside this public repository. Remote HTTPS images are links. **Published ZIP** contains only the profile, due published posts and the local files they display.
 - **Import Markdown, ZIP or editor JSON** accepts a single Markdown file, a Studio ZIP or an earlier editor backup. ZIP imports skip existing slugs. Review the count and choose whether to include the profile and unused uploads. Profile changes can sync immediately. Entries arrive as drafts. Check the images and links before republishing. Import into a paused or clean Studio during disaster recovery. Compare existing GitHub content before resuming.
 - Uploads are limited to 15 MB each. ZIP imports allow 250 MB compressed, 300 MB expanded and 16 MB per file. Keep a second private copy of larger libraries. A ZIP excludes credentials, hosting configuration, Git sync state and the separate sample set. Preserve those assets separately. Keep the old source and storage until a validated restore and explicit retirement approval.
 - For a full recovery preserve a private snapshot of the R2 bucket, including the Git sync ownership ledger, and the same Worker configuration. If access to the wrapping secret is lost, revoke the old App in GitHub, disconnect and register a new one. Do not copy identity or App records between accounts. Never share keys in chat, frontend code or Git.
@@ -103,7 +126,17 @@ I repeated the measurement at three distances.
 The instrument stayed in one place while I moved the target.
 ```
 
-The supported front matter is one field per line. Use JSON double quotes for multiline values or punctuation. Optional keys are `summary`, `note`, `image`, `alt`, `credit`, `source`, `repo` and `demo`. Set `interactive: wave` to include the standing-wave model. A slug defaults to the filename and stays fixed when the title changes. Use `images/example.jpg` for a media path under content, including inline Markdown images. Inline uploads can use regular Markdown, optional titles or reference definitions. The publisher includes only displayed images, so a Markdown example in a code block does not publish an upload. An absent local image blocks the build and leaves the previous deployment in place. Remote images require HTTPS. Markdown supports code fences, lists, links, tables and quotes. For math use double dollar signs for display equations. Pages with equations load KaTeX from jsDelivr. The site escapes raw HTML.
+The supported front matter is one field per line. Use JSON double quotes for multiline values or punctuation. Optional keys are `summary`, `note`, `image`, `alt`, `credit`, `source`, `repo` and `demo`. Use one lead field per article. Use `image` for still images and animated images, `lead: "images/part.glb"` for a GLB, MP4 or WebM upload, or `interactive: wave` or `interactive: knot` for a simulation. A slug defaults to the filename and stays fixed when the title changes. Use `images/example.jpg` for a media path under content, including inline Markdown images. Inline uploads can use regular Markdown, optional titles or reference definitions. The publisher includes only displayed images, so a Markdown example in a code block does not publish an upload. An absent local image blocks the build and leaves the previous deployment in place. Remote images require HTTPS. Markdown supports code fences, lists, links, tables and quotes. For math use double dollar signs for display equations. Pages with equations load KaTeX from jsDelivr. The site escapes raw HTML.
+
+## Updating the 3D viewer
+
+The reader loads the bundled viewer only when displaying a GLB. The checked-in build needs no npm installation. To regenerate it after changing `scripts/model-viewer.mjs`, install `three@0.187.0` and `esbuild@0.28.2` as temporary build tools. Keep the Three.js license next to the output.
+
+```sh
+npm install --no-save --package-lock=false three@0.187.0 esbuild@0.28.2
+npx --no-install esbuild scripts/model-viewer.mjs --bundle --format=iife --global-name=AfterHours3D --target=es2022 --minify --legal-comments=inline --outfile=vendor/model.js
+node -e "require('node:fs').copyFileSync('node_modules/three/LICENSE','vendor/three-LICENSE.txt')"
+```
 
 ## Structure
 
@@ -113,4 +146,4 @@ The supported front matter is one field per line. Use JSON double quotes for mul
 - `worker/access.js` validates Cloudflare identity. `worker/github.js` connects the GitHub App, synchronizes content and checks live deployment status.
 - `wrangler.json` declares the independent Worker and private R2 binding.
 - `scripts/` contains the local file adapter, test suite and build tools.
-- `vendor/` includes Marked and fflate with licences.
+- `vendor/` includes Marked, fflate and the self-hosted Three.js viewer with licences.

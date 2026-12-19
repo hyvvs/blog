@@ -6,7 +6,7 @@ export function disk(engine,dir=root){
  const base=path.join(dir,'content'),priv=path.join(dir,'.private');
  const pathOf=(name,draft)=>path.join(draft?path.join(priv,'drafts'):path.join(base,'posts'),name+'.md');
  const media=(name,live)=>path.join(live?base:priv,name);
- const permitted=name=>/^images\/[a-zA-Z0-9._-]+\.(?:png|jpe?g|gif|webp|avif)$/i.test(name);
+ const permitted=engine.isMedia;
  const write=(file,raw)=>{fs.mkdirSync(path.dirname(file),{recursive:true});fs.writeFileSync(file+'.tmp',raw);fs.renameSync(file+'.tmp',file)};
  const read=()=>{
   const profile=JSON.parse(fs.readFileSync(path.join(base,'profile.json'),'utf8'));

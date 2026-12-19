@@ -7,7 +7,7 @@ import {join} from 'node:path';
 const run=promisify(execFile);
 const digest=x=>createHash('sha256').update(x).digest('hex');
 const isEntry=/^content\/posts\/[a-z0-9-]+\.md$/;
-const isImage=/^content\/images\/[a-zA-Z0-9_.-]+\.(?:png|jpe?g|gif|webp|avif)$/i;
+const isImage=/^content\/images\/[a-zA-Z0-9_.-]+\.(?:png|jpe?g|gif|webp|avif|glb|mp4|webm)$/i;
 export function publisher(root,storage,lib,execute=run){
  let busy=false;
  async function git(...args){

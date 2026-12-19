@@ -65,8 +65,12 @@ function rows(){
 }
 function resize(){for(const id of ['titleField','bodyField']){const el=$(id);el.style.height='auto';el.style.height=el.scrollHeight+3+'px'}}
 function thumb(){
- $('attach').replaceChildren();if(post.image){let im=new Image();im.src=photo(post.image);im.alt='Lead image';$('attach').append(im)}else $('attach').textContent=post.wave?'Live model':'+ Lead image';
- $('remove').hidden=!post.image&&!post.wave
+ const el=$('attach');el.replaceChildren();
+ if(post.image){const im=new Image();im.src=photo(post.image);im.alt='Lead image';el.append(im)}
+ else if(post.asset&&!/\.glb$/i.test(post.asset)){
+  const v=document.createElement('video');v.src=photo(post.asset);v.preload='metadata';v.muted=true;v.playsInline=true;el.append(v)
+ }else el.textContent=post.asset?'3D model':post.knot?'Torus knot':post.wave?'Standing waves':'+ Lead image';
+ $('remove').hidden=!post.image&&!post.asset&&!post.wave&&!post.knot
 }
 const fields={repo:'repo',demo:'demo',name:'titleField',date:'date',body:'bodyField',dek:'intro',credit:'credit',slug:'slug',alt:'alt',note:'note'};
 function write(){
@@ -103,24 +107,81 @@ for(const b of document.querySelectorAll('[data-kind]'))b.onclick=()=>{
  const el=$('bodyField'),t=el.value.slice(el.selectionStart,el.selectionEnd),fence=String.fromCharCode(96).repeat(3);
  insert({h:'\n\n## '+(t||'Heading')+'\n\n',b:'**'+(t||'bold')+'**',code:'\n\n'+fence+'js\n'+(t||'// code')+'\n'+fence+'\n\n',table:'\n\n| Method | Result |\n| --- | ---: |\n| A | 1 |\n| B | 2 |\n\n'}[b.dataset.kind])
 };
-function file(kind){if(saving||uploading)return;uploadKind=kind;$('file').value='';$('file').click()}
-$('attach').onclick=()=>file('lead');$('inside').onclick=()=>file('inline');
-$('remove').onclick=()=>{post.image='';post.wave=false;post.credit=post.alt=post.source='';$('alt').value=$('credit').value='';thumb();change()};
-$('file').onchange=async()=>{
- const input=$('file').files[0],target=post;if(!input)return;
- if(!/^image\/(png|jpeg|webp|gif|avif)$/i.test(input.type)){toast('Choose PNG, JPEG, GIF, AVIF or WebP.');return}
- try{
 
- if(input.size>15000000){toast('Choose an image under 15 MB.');return}
+function setLead({image='',asset='',wave=false,knot=false}={}){
+ Object.assign(post,{image,asset,wave,knot,alt:'',credit:'',source:''});
+ $('alt').value=$('credit').value='';
+ if($('source'))$('source').value='';
+ thumb();change()
+}
+$('remove').onclick=()=>setLead();
+function chooseLead(simulation=false){
+ const rows=simulation?[
+  ['wave','Standing waves','Drag · rotate · change mode'],
+  ['knot','Torus knot','Drag · zoom · change knot']
+ ]:[
+  ['lead','Image','JPG · PNG · WebP · AVIF'],
+  ['animation','Animation','GIF · WebP · MP4 · WebM'],
+  ['model','3D model','GLB'],
+  ['simulation','Interactive','Waves · torus knot']
+ ];
+ const help=simulation?'Choose a built-in simulation. Open Preview to interact with it.':'Up to 15 MB per file. Videos loop silently. Use a self-contained GLB with embedded textures.';
+ modal(simulation?'Interactive simulation':'Lead image',rows.map(([key,title,detail])=>'<button class="leadChoice" data-lead="'+key+'"><span>'+title+'</span><small>'+detail+'</small></button>').join('')+'<p class="leadHint">'+help+'</p>',simulation?[['← Lead options',()=>{chooseLead();return false}]]:[]);
+ for(const b of $('msg').querySelectorAll('[data-lead]'))b.onclick=()=>{
+  const key=b.dataset.lead;
+  if(key==='simulation'){chooseLead(true);return}
+  $('modal').close();
+  if(simulation)setLead({[key]:true});
+  else file(key)
+ };
+ $('msg').querySelector('button').focus()
+}
+const accepts={lead:'image/png,image/jpeg,image/webp,image/avif',animation:'image/gif,image/webp,video/mp4,video/webm,.mp4,.webm',model:'.glb,model/gltf-binary',inline:'image/png,image/jpeg,image/gif,image/webp,image/avif'};
+function file(kind){
+ if(saving||uploading)return;
+ uploadKind=kind;$('file').accept=accepts[kind];$('file').value='';$('file').click()
+}
+function fileType(name){
+ const ext=name.split('.').pop().toLowerCase();
+ return ({mp4:'video/mp4',webm:'video/webm',glb:'model/gltf-binary',jpg:'image/jpeg'})[ext]||'image/'+ext
+}
+$('attach').onclick=()=>chooseLead();
+$('inside').onclick=()=>file('inline');
+function modelTools(){
+ if(window.AfterHours3D)return Promise.resolve(window.AfterHours3D);
+ return new Promise((ok,no)=>{
+  const tag=document.createElement('script');tag.src='/assets/model.js';
+  tag.onload=()=>ok(window.AfterHours3D);tag.onerror=()=>no(Error('Could not load the 3D viewer. Sign in and retry.'));
+  document.head.append(tag)
+ })
+}
+async function checkMovie(file){
+ const url=URL.createObjectURL(file),v=document.createElement('video');
+ v.muted=true;v.playsInline=true;v.preload='metadata';
+ try{
+  await new Promise((resolve,reject)=>{
+   const fail=()=>reject(Error('Choose a playable MP4 or WebM video.'));
+   const timer=setTimeout(fail,15000);
+   v.onloadedmetadata=()=>{clearTimeout(timer);if(v.videoWidth)resolve();else fail()};
+   v.onerror=()=>{clearTimeout(timer);fail()};v.src=url
+  })
+ }finally{v.removeAttribute('src');URL.revokeObjectURL(url)}
+}
+$('file').onchange=async()=>{
+ const input=$('file').files[0],target=post,kind=uploadKind;if(!input||uploading||saving)return;
+ const type=/\.(mp4|webm|glb)$/i.test(input.name)?fileType(input.name):input.type||fileType(input.name);
+ if(!accepts[kind].split(',').includes(type)){toast('Choose a file matching this lead format.');return}
+ if(input.size>15000000||!input.size){toast('Choose a non-empty file up to 15 MB.');return}
  uploading=true;
  $('export').disabled=$('attach').disabled=$('inside').disabled=$('remove').disabled=true;
  $('export').textContent='Uploading…';
- const resp=await fetch('/api/upload',{method:'POST',headers:{...headers,'Content-Type':input.type},body:input});
- if(!resp.ok)throw Error('Upload failed');
- const {path}=await resp.json();if(target!==post)return;
- if(uploadKind==='inline')insert('\n\n![Describe the image]('+path+')\n\n');
- else{post.image=path;post.wave=false;post.alt=post.credit=post.source='';$('alt').value=$('credit').value='';thumb();change()}
- }catch{toast('That file could not be opened.')}
+ try{
+  if(kind==='model')await (await modelTools()).check(await input.arrayBuffer());
+  if(type.startsWith('video/'))await checkMovie(input);
+  const path=await uploadMedia(input,type);if(target!==post)return;
+  if(kind==='inline')insert('\n\n![Describe the image]('+path+')\n\n');
+  else setLead(type.startsWith('image/')?{image:path}:{asset:path})
+ }catch(e){trouble(e)}
  finally{
   uploading=false;
   $('export').disabled=$('attach').disabled=$('inside').disabled=$('remove').disabled=false;
@@ -152,7 +213,16 @@ $('export').onclick=publish;
 async function preview(){
  try{
   const p=prepared();const r=await api('/api/preview',{...p,author:data.author,avatar:data.avatar,bio:data.bio,links:data.links});
-  $('preview').srcdoc=await r.text();$('viewer').hidden=false;$('workspace').hidden=true;$('write').classList.remove('on');$('view').classList.add('on');
+  let html=await r.text();
+  // The sandboxed preview has an opaque origin. Transfer only this draft's selected file.
+  if(p.asset){
+   const file=await (await api('/'+p.asset)).blob();
+   const embedded=await new Promise((resolve,reject)=>{
+    const reader=new FileReader();reader.onload=()=>resolve(reader.result);reader.onerror=()=>reject(reader.error);reader.readAsDataURL(file)
+   });
+   html=html.replace('"src":"/'+p.asset+'"',()=>'"src":"'+embedded+'"')
+  }
+  $('preview').srcdoc=html;$('viewer').hidden=false;$('workspace').hidden=true;$('write').classList.remove('on');$('view').classList.add('on');
  }catch(e){trouble(e)}
 }
 $('view').onclick=preview;$('write').onclick=write;
@@ -178,7 +248,7 @@ async function preparePortrait(file){
 }
 async function uploadMedia(body,mime){
  const r=await fetch('/api/upload',{method:'POST',redirect:'error',headers:{...headers,'Content-Type':mime},body});
- if(!r.ok)throw Error('Upload failed. Check your connection and sign-in.');
+ if(!r.ok)throw Error(r.status===400?(await r.text()).slice(0,180):'Upload failed. Check your connection and sign-in.');
  return (await r.json()).path
 }
 $('profile').onclick=()=>{
@@ -247,7 +317,7 @@ $('profile').onclick=()=>{
 };
 $('erase').onclick=()=>modal('Delete this post?','<p>'+esc(post.name)+'</p><p>This removes the saved entry as well as any unsaved changes.</p>',[['Cancel',()=>{}],['Delete',()=>mutate({kind:'remove',slug:post.original}).then(()=>boot()).catch(trouble)]]);
 function markdown(p){
- const m={title:p.name,date:p.date,slug:p.slug||autoSlug(p),collection:labels[p.g],draft:p.draft,summary:p.dek,note:p.note,image:p.image,credit:p.credit,alt:p.alt,source:p.source,repo:p.repo,demo:p.demo,interactive:p.wave?'wave':''};
+ const m={title:p.name,date:p.date,slug:p.slug||autoSlug(p),collection:labels[p.g],draft:p.draft,summary:p.dek,note:p.note,image:p.image,lead:p.asset,credit:p.credit,alt:p.alt,source:p.source,repo:p.repo,demo:p.demo,interactive:p.wave?'wave':p.knot?'knot':''};
  return '---\n'+Object.entries(m).filter(([k,v])=>v!==''&&v!=null).map(([k,v])=>k+': '+JSON.stringify(v)).join('\n')+'\n---\n\n'+p.body+'\n'
 }
 $('md').onclick=()=>download((post.slug||autoSlug(post))+'.md',markdown(post),'text/markdown');
@@ -274,7 +344,7 @@ function parse(raw){
    const v=l.slice(i+1).trim();m[l.slice(0,i)]=v.startsWith('"')?JSON.parse(v):v;
  }
  lines.shift();const g=labels.indexOf(m.collection);
- return {...entry(),name:m.title||'',g:g<0?1:g,date:m.date||today(),slug:slugify(m.slug||m.title||''),body:lines.join('\n').trim(),image:m.image||'',note:m.note||'',alt:m.alt||'',credit:m.credit||'',source:m.source||'',repo:m.repo||'',demo:m.demo||'',dek:m.summary||'',wave:m.interactive==='wave',draft:true}
+ return {...entry(),name:m.title||'',g:g<0?1:g,date:m.date||today(),slug:slugify(m.slug||m.title||''),body:lines.join('\n').trim(),image:m.image||'',asset:m.lead||'',knot:m.interactive==='knot',note:m.note||'',alt:m.alt||'',credit:m.credit||'',source:m.source||'',repo:m.repo||'',demo:m.demo||'',dek:m.summary||'',wave:m.interactive==='wave',draft:true}
 }
 async function oldImage(value){
  if(!value)return '';
@@ -316,9 +386,9 @@ $('restore').onchange=async()=>{
   const entries=Object.keys(zip).filter(k=>/^(content\/posts|\.private\/drafts)\/[a-z0-9-]+\.md$/.test(k)).map(k=>parse(fflate.strFromU8(zip[k])));
   const profile=zip['content/profile.json']?JSON.parse(fflate.strFromU8(zip['content/profile.json'])):null;
   if(profile?.avatar&&(!/^images\/[a-zA-Z0-9._-]+\.(png|jpe?g|gif|webp|avif)$/i.test(profile.avatar)||!zip['content/'+profile.avatar]))throw Error('Invalid or missing profile photo in backup.');
-  const loose=Object.keys(zip).filter(k=>/^\.private\/images\/[a-zA-Z0-9._-]+\.(png|jpe?g|gif|webp|avif)$/i.test(k)&&!entries.some(p=>p.image===k.slice(9)||p.body.includes(k.slice(9))));
+  const loose=Object.keys(zip).filter(k=>/^\.private\/images\/[a-zA-Z0-9._-]+\.(png|jpe?g|gif|webp|avif|glb|mp4|webm)$/i.test(k)&&!entries.some(p=>p.image===k.slice(9)||p.asset===k.slice(9)||p.body.includes(k.slice(9))));
   if(!entries.length&&!profile&&!loose.length)throw Error('No After Hours posts or profile found.');
-  const mediaChoice=loose.length?'<label><input id="restoreMedia" type="checkbox" style="width:auto"> Restore '+loose.length+' unused image'+(loose.length===1?'':'s')+'</label>':'';
+  const mediaChoice=loose.length?'<label><input id="restoreMedia" type="checkbox" style="width:auto"> Restore '+loose.length+' unused file'+(loose.length===1?'':'s')+'</label>':'';
   const restoreProfile=profile&&typeof profile.author==='string'&&profile.author.trim();
   const profileChoice=restoreProfile?'<p><label><input id="restoreProfile" type="checkbox" style="width:auto"> Restore the author profile from this backup</label> A connected profile syncs publicly.</p>':'';
   const fresh=entries.filter(p=>!data.entries.some(q=>q.slug===p.slug));
@@ -329,18 +399,20 @@ $('restore').onchange=async()=>{
     const uploaded=new Map();
     const restoreImage=async name=>{
      if(uploaded.has(name))return uploaded.get(name);
-     const mime='image/'+name.split('.').pop().toLowerCase().replace(/^jpg$/,'jpeg');
-     const path=await uploadMedia(zip['content/'+name]||zip['.private/'+name],mime);
+     const mime=fileType(name);
+     const bytes=zip['content/'+name]||zip['.private/'+name];
+     if(!bytes?.length)throw Error('Missing media in backup: '+name);
+     const path=await uploadMedia(bytes,mime);
      uploaded.set(name,path);return path
     };
     for(const p of fresh){
-     for(const name of new Set((p.image+' '+p.body).match(/images\/[a-zA-Z0-9._-]+\.(?:png|jpe?g|gif|webp|avif)/gi)||[])){
-      const buffer=zip['content/'+name]||zip['.private/'+name];if(!buffer)continue;
-      const path=await restoreImage(name);if(p.image===name)p.image=path;p.body=p.body.replaceAll(name,path)
+     for(const name of new Set((p.image+' '+(p.asset||'')+' '+p.body).match(/images\/[a-zA-Z0-9._-]+\.(?:png|jpe?g|gif|webp|avif|glb|mp4|webm)/gi)||[])){
+      const buffer=zip['content/'+name]||zip['.private/'+name];if(!buffer){if(p.asset===name)throw Error('The backup is missing '+name);continue}
+      const path=await restoreImage(name);if(p.image===name)p.image=path;if(p.asset===name)p.asset=path;p.body=p.body.replaceAll(name,path)
      }
      await mutate({kind:'save',post:p})
     }
-    if(withMedia)for(const name of loose)await restoreImage(name);
+    if(withMedia)for(const key of loose)await restoreImage(key.slice('.private/'.length));
     if(withProfile)await mutate({kind:'profile',author:profile.author,bio:profile.bio,links:profile.links||[],avatar:profile.avatar?await restoreImage(profile.avatar):''});
     await boot();toast('Imported '+fresh.length+' drafts'+(withProfile?' and profile':''))
    })().catch(trouble)
@@ -351,17 +423,20 @@ async function browseMedia(cursor=''){
  if(uploading||saving)return;
  const page=await (await api('/api/media?cursor='+encodeURIComponent(cursor))).json();
  const entries=page.items;
- if(!entries.length){toast('No uploaded images yet.');return}
+ if(!entries.length){toast('No uploads yet.');return}
  let at=0;
  const show=()=>{
   const item=entries[at],url='/'+item.path;
   const uses=data.entries.filter(p=>p.media?.includes(item.path)).map(p=>p.name);
   if(data.avatar===item.path)uses.unshift('Author profile');
   const next=()=>{if(at+1<entries.length){at++;show()}else if(page.next)browseMedia(page.next).catch(trouble);else browseMedia().catch(trouble);return false};
-  modal('Uploaded images','<img style="width:100%;height:34vh;object-fit:contain" alt="Image preview" src="'+esc(url)+'"><p><a download href="'+esc(url)+'">Download</a> · '+Math.ceil(item.size/1024)+' KB</p><p>'+esc(uses.length?'In '+uses.join(', '):'No saved post uses this file.')+'</p>',[
-   ['Use as cover',()=>{post.image=item.path;post.wave=false;post.alt=post.credit=post.source='';$('alt').value=$('credit').value='';thumb();write();change()}],
-   ['Insert figure',()=>{write();insert('\n\n![Describe the image]('+item.path+')\n\n')}],
-   ['Next image',next]
+  const image=fileType(item.path).startsWith('image/'),model=/\.glb$/i.test(item.path);
+  const style='style="width:100%;height:34vh;object-fit:contain"';
+  const display=model?'<p>3D model · GLB</p>':image?'<img '+style+' alt="Image preview" src="'+esc(url)+'">':'<video controls muted playsinline '+style+' src="'+esc(url)+'"></video>';
+  modal('Uploaded media',display+'<p><a download href="'+esc(url)+'">Download</a> · '+Math.ceil(item.size/1024)+' KB</p><p>'+esc(uses.length?'In '+uses.join(', '):'No saved post uses this file.')+'</p>',[
+   ['Use as cover',()=>{setLead(image?{image:item.path}:{asset:item.path});write()}],
+   ...(image?[['Insert figure',()=>{write();insert('\n\n![Describe the image]('+item.path+')\n\n')}]]:[]),
+   ['Next file',next]
   ])
  };
  show()
@@ -377,10 +452,10 @@ async function archiveMedia(files){
  }while(cursor)
 }
 function manage(){
- modal('Markdown & backups','<p>Download published Markdown and images to your repository’s content folder. A private backup includes drafts and the profile. Hosted backups also include unused uploads. Keep it outside Git. Save your changes first.</p>',[...(!local?[['Uploaded images',()=>browseMedia().catch(trouble)]]:[]),['Published ZIP',()=>backup(false).catch(trouble)],['Private backup',()=>backup(true).catch(trouble)],['Import Markdown, ZIP or editor JSON',()=>{if(canLeave()){$('restore').value='';$('restore').click()}}]])
+ modal('Markdown & backups','<p>Download published Markdown and media to your repository’s content folder. A private backup includes drafts and the profile. Hosted backups also include unused uploads. Keep it outside Git. Save your changes first.</p>',[...(!local?[['Uploaded media',()=>browseMedia().catch(trouble)]]:[]),['Published ZIP',()=>backup(false).catch(trouble)],['Private backup',()=>backup(true).catch(trouble)],['Import Markdown, ZIP or editor JSON',()=>{if(canLeave()){$('restore').value='';$('restore').click()}}]])
 }
 $('backups').onclick=$('manage').onclick=manage;
-$('how').onclick=()=>modal('After Hours','<p>Set your author profile once. Choose New, write in Markdown and preview. Save as a draft or select Published and save to put the post on the index. Changing a published post to Draft takes it offline.</p><p>Use a leading image or leave the field empty. Add code, tables, links and inline figures as you write.</p><p>'+(local?'This editor writes to your local checkout. Commit and push content to update GitHub.':'Choose Connect GitHub once to publish directly to hyvvs/blog. Published posts are public on GitHub. Drafts and examples stay here. <a target="_top" href="/cdn-cgi/access/logout">Sign out of Studio</a>')+'</p>',[['Close',()=>{}]]);
+$('how').onclick=()=>modal('After Hours','<p>Set your author profile once. Choose New, write in Markdown and preview. Save as a draft or select Published and save to put the post on the index. Changing a published post to Draft takes it offline.</p><p>Choose an image, animation, 3D model or interactive simulation for your lead, or leave it empty. Add code, tables, links and inline figures as you write.</p><p>'+(local?'This editor writes to your local checkout. Commit and push content to update GitHub.':'Choose Connect GitHub once to publish directly to hyvvs/blog. Published posts are public on GitHub. Drafts and examples stay here. <a target="_top" href="/cdn-cgi/access/logout">Sign out of Studio</a>')+'</p>',[['Close',()=>{}]]);
 $('git').onclick=async()=>{
  if(dirty){toast('Save your current post before reviewing Git changes.');return}
  const requestGit=async action=>(await api('/api/git',action)).json();

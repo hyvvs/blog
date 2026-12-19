@@ -17,7 +17,9 @@ for(const f of ['spacegrotesk.txt','ibmplexmono.txt'])emit('assets/'+f,fs.readFi
 for(const name of e.publicImages(library)){
  const file=path.join(root,'content',name);
  if(!fs.existsSync(file))throw Error('Missing published image: content/'+name);
- emit(name,fs.readFileSync(file));
+ const bytes=fs.readFileSync(file);
+ if(/\.(?:glb|webm|mp4)$/i.test(name))e.validateMedia(name.split('.').pop().toLowerCase(),bytes.buffer.slice(bytes.byteOffset,bytes.byteOffset+bytes.byteLength));
+ emit(name,bytes);
 }
 const paths=new Set(['',...d.posts.flatMap(p=>['posts/'+p.slug+'/','collections/'+p.label.toLowerCase()+'/'])]);
 for(const route of paths)emit(route+'index.html',e.page(d,route,url.href));
