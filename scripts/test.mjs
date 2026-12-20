@@ -145,7 +145,10 @@ test('Author profile photo appears in private examples, previews and static page
  for(const html of [demo,preview]){
   assert.ok(html.includes('"avatar":"/images/me.webp"'));
   assert.ok(html.includes('"author":"Hayden V"'));
-  assert.equal((html.match(/class="stamp"/g)||[]).length,2)
+  assert.equal((html.match(/class="stamp"/g)||[]).length,2);
+  assert.match(html,/<dialog id="dialog">[^]*?<button id="profilePhoto"[^>]*disabled[^>]*aria-label="Enlarge profile photo"[^>]*aria-haspopup="dialog"/);
+  assert.match(html,/<dialog id="large" aria-labelledby="imageLabel">/);
+  assert.equal((html.match(/id="profilePhoto"/g)||[]).length,1)
  }
  save('');
  assert.equal((await lib.handle(request(avatar),db,false)).status,404);

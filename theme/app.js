@@ -30,6 +30,7 @@ function setIdentity(){
   if(avatar&&n.classList.contains('stamp')){
    if(n.firstElementChild?.getAttribute('src')===avatar)return;
    const photo=new Image();photo.alt='';photo.onerror=()=>{n.textContent=initials};
+   if(n===$('profilePhoto'))photo.onload=()=>{n.disabled=false;n.removeAttribute('aria-hidden')};
    photo.src=avatar;n.replaceChildren(photo);
   }else n.textContent=initials;
  });
@@ -145,7 +146,7 @@ function article(p){
   $('lead').append(links)
  }
  $('prose').querySelectorAll('img').forEach(im=>{im.loading='lazy';im.tabIndex=0;
- im.onclick=()=>{$('detail').src=im.src;$('detail').alt=im.alt;$('large').showModal()};
+ im.onclick=()=>showImage(im.src,im.alt);
  im.onkeydown=e=>{if(e.key==='Enter')im.click()}});
  $('next').hidden=posts.length<2;
  if(window.renderMathInElement)window.renderMathInElement($('prose'),{throwOnError:false});
@@ -206,11 +207,24 @@ $('home').onclick=()=>go(0,posts[0]);$('back').onclick=back;
 $('all').onclick=()=>$('feed').scrollIntoView({behavior:reduce.matches?'auto':'smooth'});
 $('top').onclick=()=>window.scrollTo({top:0,behavior:reduce.matches?'auto':'smooth'});
 $('title').onclick=$('open').onclick=()=>go(2,current);
-function enlarge(id){if(!pics[id])return;$('detail').src=pics[id][0];$('detail').alt=pics[id][3];$('large').showModal()}
+function showImage(src,alt,portrait=false){
+ const viewer=$('large'),image=$('detail');
+ viewer.classList.toggle('portrait',portrait);
+ $('imageLabel').textContent=portrait?'Profile photo':'Original image';
+ image.classList.remove('zoomed');
+ image.src=src;image.alt=alt;
+ viewer.showModal();
+}
+function enlarge(id){if(pics[id])showImage(pics[id][0],pics[id][3])}
+$('profilePhoto').onclick=()=>{
+ $('profilePhoto').focus({preventScroll:true});
+ showImage(avatar,'Profile photo of '+author,true)
+};
 $('hit').onclick=()=>depth===2?enlarge(art(current)):go(2,current);
 $('zoom').onclick=()=>enlarge(art(current));
 $('dismiss').onclick=()=>$('large').close();
-$('detail').onclick=()=>$('detail').classList.toggle('zoomed');
+$('detail').onclick=()=>$('large').classList.contains('portrait')?$('large').close():$('detail').classList.toggle('zoomed');
+$('large').onclick=e=>{if(e.target===$('large')&&$('large').classList.contains('portrait'))$('large').close()};
 $('large').onclose=()=>$('detail').classList.remove('zoomed');
 $('about').onclick=$('author').onclick=()=>$('dialog').showModal();
 document.querySelectorAll('.close').forEach(b=>b.onclick=()=>b.closest('dialog').close());
