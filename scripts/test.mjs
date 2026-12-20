@@ -9,7 +9,7 @@ test('HTML modes opt in on the document root only and match the Studio prompt',(
  const modes=new Function(read('theme/visual-frame.js')+';return visualModes')();
  const prompt=new Function(read('studio/interactives.js')+';return modePrompt()')();
  const marker='data-after-hours-modes="1"';
- for(const key of [marker,'after-hours-view','cover','data-ah-controls','Presentation','Explore +','Escape','Reset'])assert.ok(prompt.includes(key),key);
+ for(const key of [marker,'after-hours-view','cover','data-ah-controls','one quiet row','Explore + only if explicitly requested','Escape','Reset'])assert.ok(prompt.includes(key),key);
  assert.ok(modes('<!doctype html>\n<!-- file --> <html lang="en" '+marker+'>'));
  assert.ok(modes("<html data-after-hours-modes = '1'>"));
  for(const input of ['<html>','<html data-after-hours-modes="2">','<html><p '+marker+'>','<!-- <html '+marker+'> --><html>','<html><script>const text=\'<html '+marker+'>\'</script>'])assert.equal(modes(input),false);
