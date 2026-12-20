@@ -19,7 +19,7 @@ function visualFrame(item,title,cover=false){
  inner.referrerPolicy='no-referrer';
  const context=visualModes(item.html)?'<meta name="after-hours-view" content="'+(cover?'cover':'article')+'">'+
   (cover?'<style>[data-ah-controls]{display:none!important}</style>':''):'';
- inner.srcdoc=head("'none'")+context+'<style>html{background:#000;color:#eee}body{margin:0}</style>'+item.html.replace(/^\s*<!doctype\s+html\s*>/i,'');
+ inner.srcdoc=head("'none'")+context+'@@focus@@'+'<style>html{background:#000;color:#eee}body{margin:0}</style>'+item.html.replace(/^\s*<!doctype\s+html\s*>/i,'');
  frame.srcdoc=head('about:')+'<style>body{margin:0;background:#000}iframe{display:block;width:100%;height:100vh;border:0}</style>'+inner.outerHTML;
  return frame
 }

@@ -1,0 +1,13 @@
+<style>
+/* Clicks and taps can move focus to a different control, including in dialogs. */
+html{-webkit-tap-highlight-color:transparent}
+:root[data-pointer-input] :focus{outline:none!important}
+</style>
+<script>
+addEventListener('pointerdown',()=>document.documentElement.setAttribute('data-pointer-input',''),true);
+addEventListener('keydown',()=>document.documentElement.removeAttribute('data-pointer-input'),true);
+// Tab can start in a different document and finish inside this one.
+addEventListener('keyup',event=>{
+ if(event.key==='Tab')document.documentElement.removeAttribute('data-pointer-input')
+},true);
+</script>

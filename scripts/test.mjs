@@ -684,6 +684,26 @@ test('Inline media use whole Markdown paragraphs, share assets, and retain indep
  assert.ok(git.remote.has('content/images/part.glb'));assert.ok(!git.remote.has('content/images/film.webm'));
  await save('![B](simulation:wave)',b.owned);assert.ok(!git.remote.has('content/images/part.glb'))
 });
+test('Reader, Studio and embedded figures switch from pointer to keyboard focus cues',async t=>{
+ const {db}=temporary(t);
+ const site=lib.transform({entries:[{...sample,draft:false}]},'/blog/');
+ const html=lib.page(site,'','https://journal.test/blog/');
+ assert.match(html,/<header>.*class="star" src="assets\/mark\.svg"/);
+ assert.match(html,/<footer>.*class="seal" src="assets\/seal\.webp"/);
+ const seal=await lib.handle(request('assets/seal.webp'),db,true);
+ assert.match(seal.headers.get('Content-Type'),/^image\/webp/);
+ assert.equal(Buffer.from(await seal.arrayBuffer()).toString('ascii',8,12),'WEBP');
+ const focus=read('theme/focus.html'),listeners={},attrs=new Map();
+ const root={setAttribute:(k,v)=>attrs.set(k,v),removeAttribute:k=>attrs.delete(k)};
+ new Function('document','addEventListener',focus.match(/<script>([\s\S]+?)<\/script>/)[1])(
+  {documentElement:root},(name,fn)=>{listeners[name]=fn});
+ listeners.pointerdown();assert.ok(attrs.has('data-pointer-input'));
+ listeners.keydown({key:'Tab'});assert.ok(!attrs.has('data-pointer-input'));
+ listeners.pointerdown();listeners.keyup({key:'Tab'});assert.ok(!attrs.has('data-pointer-input'));
+ for(const text of [html,await (await lib.handle(request('studio/'),db,true)).text(),lib.resources['assets/leads.js'].text,await (await lib.handle(request('studio/writer.js'),db,true)).text()]){
+  assert.ok(text.includes('data-pointer-input'));assert.ok(!text.includes('@@focus@@'))
+ }
+});
 test('Sandboxed Studio preview carries its own fonts, CSS and reader without authenticated child requests',async t=>{
  const {db}=temporary(t);
  const draft={...sample,name:'Story <script>text</script>',body:'![Moving](media:images/part.glb)\n\n![Wave](simulation:wave)\n\n![Diagram](images/plot.png)'};
@@ -691,6 +711,9 @@ test('Sandboxed Studio preview carries its own fonts, CSS and reader without aut
  assert.match(r.headers.get('X-Preview-ID'),/^[0-9a-f-]{36}$/);
  assert.ok(html.includes(r.headers.get('X-Preview-ID')));
  assert.match(html,/data:font\/ttf;base64,/);assert.match(html,/new MessageChannel/);
+ assert.match(html,/<img class="star" src="data:image\/svg\+xml,/);
+ assert.match(html,/<img class="seal" src="data:image\/webp;base64,/);
+ assert.doesNotMatch(html,/<img[^>]+src="\/?assets\//);
  assert.ok(html.includes('AfterHours3D'));assert.ok(html.includes('function mountInline'));
  assert.ok(!html.includes('<script>text</script>'));
  assert.doesNotMatch(html,/<(?:link|script)[^>]+(?:href|src)="\/?assets\//);

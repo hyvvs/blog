@@ -14,7 +14,7 @@ This is an existing personal technical journal and project portfolio. Read READM
 
 The approved B2.2 design is implemented in theme/. Use the running site as the reference. The aim is a quiet, personal engineering notebook, with the lighting and spatial restraint of an underground workshop, the precision of industrial design and the typography of a contemporary editorial portfolio.
 
-- Retain the three-stroke mark, author identity, true black background, single off-white selection, graphite rules, Space Grotesk and IBM Plex Mono. Preserve the four collections in order — Projects, Writing, Studies and Lab.
+- Retain the eight-point star beside hyvvs, the full seal centred in the footer, the author identity, true black background, single off-white selection, graphite rules, Space Grotesk and IBM Plex Mono. Preserve the four collections in order — Projects, Writing, Studies and Lab.
 - Keep the desktop proportions near 35% menu, 4% gutter and 61% figure, with the archive below. Stack the same content on phones. Avoid invented telemetry, themed dashboards, franchise logos, neon effects and decorative card grids.
 - The active post supplies the artwork. Use the subtle monochrome texture, dark-image compensation and registration marks on the index. Transition the figure into the full-colour article and preserve its aspect ratio. An entry without a cover uses an excerpt. Never require art direction for individual posts.
 - Keep the shared responsive article template, natural reading width, optional margin notes, code, tables, figures, model controls and project links. Test keyboard navigation, reduced motion, Back, deep links, long headings and no-image articles when touching the UI.
