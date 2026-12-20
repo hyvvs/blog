@@ -154,9 +154,17 @@ All five scenes let you set the speed, starting zoom and whether they start paus
 ### Make your first interactive
 
 1. Start a draft. Pick **Interactive → ChatGPT prompt** in the lead or inline picker. Click **Copy ChatGPT prompt**. Replace the three bracketed phrases with the topic, what to show and what the reader can change.
-2. Ask ChatGPT for one downloadable HTML file. The prompt asks it to include editable starting settings. The finished figure runs independently of ChatGPT.
+2. Ask ChatGPT for one downloadable HTML file. The prompt asks for a clean opening view, an **Explore +** button and editable starting settings. The finished figure runs independently of ChatGPT.
 3. Choose **Interactive → Upload HTML → Choose HTML file**. Test the figure and the starting settings. Use **Choose another** if it needs work. Closing the preview before saving or inserting leaves that file on your computer.
 4. Insert the figure, give it a description and save the draft. Check **Preview** at full and phone widths. When you are ready, choose **Published → Publish**.
+
+### Presentation and Explore
+
+A compatible HTML figure opens in **Presentation**. Readers can use its main interaction right away. **Explore +** opens extra controls inside the same figure. **Done ×** or **Escape** goes back to Presentation. Changes stay with that reader until the figure reloads. **Reset** restores the starting settings you saved in Studio. If reduced motion is on, the steering animation starts paused.
+
+On the index and collection pages, the updated reader shows just the artwork. Older uploads keep their original controls and **Restart**. For a new version of an older figure, copy the updated prompt and give ChatGPT the original HTML too. Ask it to retain the calculations and appearance. Use **Upload HTML** to keep both versions available.
+
+For custom authors, put `data-after-hours-modes="1"` on the opening `<html>` tag. Studio and the updated reader inject `<meta name="after-hours-view" content="cover">` for an index or collection and `content="article"` for interactive use. Assume article if the tag is absent. Mark control groups with `data-ah-controls` and omit labels drawn into the cover. The file handles its own mode switch, focus, keyboard controls and reset in the existing sandbox. Switching modes must preserve state. A cover-to-article navigation loads a fresh instance. No messages cross the frame boundary.
 
 ### Reuse and revise
 

@@ -5,6 +5,35 @@ import path from 'node:path';
 import {engine,root,read,bundle} from './bundle.mjs';
 import {disk} from './disk.mjs';
 const lib=await engine();
+test('HTML modes opt in on the document root only and match the Studio prompt',()=>{
+ const modes=new Function(read('theme/visual-frame.js')+';return visualModes')();
+ const prompt=new Function(read('studio/interactives.js')+';return modePrompt()')();
+ const marker='data-after-hours-modes="1"';
+ for(const key of [marker,'after-hours-view','cover','data-ah-controls','Presentation','Explore +','Escape','Reset'])assert.ok(prompt.includes(key),key);
+ assert.ok(modes('<!doctype html>\n<!-- file --> <html lang="en" '+marker+'>'));
+ assert.ok(modes("<html data-after-hours-modes = '1'>"));
+ for(const input of ['<html>','<html data-after-hours-modes="2">','<html><p '+marker+'>','<!-- <html '+marker+'> --><html>','<html><script>const text=\'<html '+marker+'>\'</script>'])assert.equal(modes(input),false);
+});
+test('switching article and cover only remounts mode-aware HTML and keeps it isolated',async()=>{
+ const stub=()=>({setAttribute(){},remove(){},get outerHTML(){return this.srcdoc}});
+ const document={createElement:stub};
+ for(const opt of [false,true]){
+  const item={html:opt?'<html data-after-hours-modes="1"></html>':'<html></html>'};
+  let own=0,loads=0;
+  const frames=[],controller=new AbortController();
+  const mount=new Function('document','fetch','visualFile',read('theme/visual-frame.js')+';return mountVisual')(document,async()=>{loads++;return {ok:true,arrayBuffer:async()=>item}},x=>x);
+  const api=mount({prepend:f=>{if(f.srcdoc)frames.push(f)}},'file','Chart',controller.signal,null,()=>own++);
+  await new Promise(resolve=>setImmediate(resolve));
+  assert.equal(own,Number(opt));assert.equal(frames.length,1);assert.equal(frames[0].inert,true);
+  assert.equal(frames[0].srcdoc.includes('content="cover"'),opt);
+  api.display(true);api.display(true);
+  assert.equal(frames.length,opt?2:1);assert.equal(frames.at(-1).inert,false);
+  assert.equal(frames.at(-1).srcdoc.includes('content="article"'),opt);
+  assert.ok(frames.at(-1).srcdoc.includes("connect-src 'none'"));
+  api.display(false);assert.equal(frames.length,opt?3:1);assert.equal(loads,1);
+  controller.abort();api.reset();assert.equal(frames.length,opt?3:1)
+ }
+});
 const sample={g:0,name:'A field note',date:'2025-02-10',slug:'a-note',body:'I tested a lens.\n\n## Testing\n\n| Test | Time |\n| -- | -- |\n| A | 20 |\n\n```js\nlet a=3\n```',draft:true,note:'Repeat twice.',image:'images/test.png'};
 // Tiny synthetic 3 x 2 fixtures, no personal data. Compare encoded payloads
 // independently of the cleaner, including orientation and animation controls.

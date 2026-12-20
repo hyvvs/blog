@@ -1,7 +1,7 @@
 // A null insertion point edits the lead. A replacement carries a guarded
 // callback into the same picker so attachments can never change another row.
 const visualMime='application/vnd.after-hours.visual+json';
-const visualPrompt='Make a downloadable, self-contained UTF-8 HTML file for my After Hours article about [topic]. Show [visualization] and let the reader [interactions]. Use a complete HTML document, inline CSS and plain inline JavaScript. No CDN, external resources, requests, imports, frames, links, forms, storage, permissions, workers or eval. Embed any assets as data URLs. Keep the file under 4 MB. Use black, fine graphite rules, off-white type and one restrained accent. Fill the available 16:9 frame, use responsive canvas or SVG, and adapt to narrow screens and resizing. Make controls usable by touch and keyboard. Include reset, respect reduced motion and provide pause for animation. Return a single .html file ready to upload. '+settingsPrompt();
+const visualPrompt='Make a downloadable, self-contained UTF-8 HTML file for my After Hours article about [topic]. Show [visualization] and let the reader [interactions]. Use a complete HTML document, inline CSS and plain inline JavaScript. No CDN, external resources, requests, imports, frames, links, forms, storage, permissions, workers or eval. Embed any assets as data URLs. Keep the file under 4 MB. Use black, fine graphite rules, off-white type and one restrained accent. Fill the available 16:9 frame, use responsive canvas or SVG, and adapt to narrow screens and resizing. Make controls usable by touch and keyboard. Include reset, respect reduced motion and provide pause for animation. Return a single .html file ready to upload. '+modePrompt()+' '+settingsPrompt();
 const accepts={lead:'image/png,image/jpeg,image/webp,image/avif',animation:'image/gif,image/webp,video/mp4,video/webm,.mp4,.webm',model:'.glb,model/gltf-binary',html:'.html,.htm,text/html'};
 const simulationNames={wave:'Standing waves',knot:'Torus knot',steering:'Neuron steering'};
 const visualName=name=>name.replace(/^images\//,'').replace(/-?[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}\.viz\.json$/i,'').replace(/\.viz\.json$/i,'').replaceAll('-',' ')||'Custom interactive';
@@ -93,7 +93,7 @@ function mediaIssue(error){
 }
 function htmlPicker(point,library,previous){
  modal(previous?'Replace HTML':'Upload HTML','<p>Choose one trusted, offline HTML file. Scripts run in an isolated frame. Use inline code and embedded assets. Keep the packaged file under 5 MB. Publishing shares the filename and source.</p>'+
-  '<button class="light" id="chooseHTML">Choose HTML file</button><p>Creating a new figure? Copy this prompt and replace the words in brackets.</p>'+
+  '<button class="light" id="chooseHTML">Choose HTML file</button><p>Copy this prompt for a new figure with Presentation and Explore modes. Replace the three phrases in brackets.</p>'+
   '<textarea aria-label="ChatGPT prompt" readonly rows="6" id="visualPrompt"></textarea><button class="border" id="copyPrompt">Copy ChatGPT prompt</button>',[
    ['Back',()=>{library.list();return false}]
   ]);

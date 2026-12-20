@@ -22,6 +22,9 @@ async function restoreCatalog(saved,uploaded){
  await saveCatalog(catalog,items)
 }
 
+function modePrompt(){
+ return 'Put data-after-hours-modes="1" on the opening <html> tag. Use document.querySelector(\'meta[name="after-hours-view"]\')?.content === "cover" to detect a cover. Mark every group of controls with data-ah-controls. In a cover show only the artwork, without controls, labels or readouts. Otherwise start in Presentation with the artwork large, rotation or direct manipulation available, and a quiet bottom row with Pause/Play for motion, one key interaction and an Explore + button. Explore reveals advanced settings, labels, precise values and one Reset. Done × or Escape returns to Presentation, preserving changes, camera and playback without reloading. Handle focus, keyboard, touch and widths down to 240 px. Implement these modes within the file. No parent messaging. Test both views for clipping.'
+}
 function settingsPrompt(){
  const example={speed:{type:'range',label:'Speed',min:.25,max:3,step:.25,value:1},ink:{type:'color',label:'Line',value:'#e2e8eb'},grid:{type:'toggle',label:'Grid',value:true},shape:{type:'select',label:'Shape',options:['Line','Dots'],value:'Line'}};
  return 'Make the most useful starting values editable in Writing Studio. Include exactly one <script id="after-hours-settings" type="application/json">'+JSON.stringify(example)+'<\/script> before the main script. Adapt this example to the visualization. Use strict JSON with 1 to 12 named fields, labels and values. Use only these four control types, ranges with a positive step and string options for selects. Read it with const settings=JSON.parse(document.getElementById("after-hours-settings").textContent) and actually use each settings.key.value on load and Reset. Keep the visualization usable on its own.'

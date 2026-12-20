@@ -98,7 +98,7 @@ function createLead(p,base,reduced,figure=null,state={},host=null){
    layer.replaceChildren();tools.replaceChildren();
    sceneView=createLead({lead:{...p.lead,kind:item.scene}},base,reduced,figure,state,{layer,tools,values:item.values});
    sceneView.display(article)
-  });
+  },()=>{tools.replaceChildren();tools.hidden=true});
   button('Restart',custom.reset)
  }else if(kind.startsWith('graph:')){
   canvas=document.createElement('canvas');canvas.className='live curve';layer.append(canvas,ink);
@@ -231,7 +231,7 @@ function createLead(p,base,reduced,figure=null,state={},host=null){
   display(open){
    article=open;if(sceneView)return sceneView.display(open);custom?.display(open);
    if(canvas)canvas.tabIndex=open?0:-1;
-   tools.hidden=!open||failed;
+   tools.hidden=!open||failed||(custom&&!tools.childElementCount);
    if(open){(figure||document.getElementById('plate')).append(tools);caption()}
   },
   dispose(){
