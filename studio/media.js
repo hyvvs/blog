@@ -168,7 +168,7 @@ async function browseMedia(cursor='',point=insertionPoint(),manage=false){
  }while(cursor);
  if(target!==post||!$('modal').open||screen!==$('msg').firstChild)return;
  const uploads=entries.map(item=>{
-  const path=item.path,uses=data.entries.filter(p=>p.media?.includes(path));
+  const path=item.path,uses=postsUsing(path);
   const names=uses.map(p=>p.name);
   if(data.avatar===path)names.unshift('Author profile');
   if(data.portrait?.original===path)names.unshift('Full profile photo');

@@ -114,7 +114,7 @@ function openInteractives(point,selected){
    const matches=paths.filter(path=>{
     const f=info(path);
     if(f.previous!==(filter==='old')||filter==='star'&&!f.favorite||filter.startsWith('folder:')&&f.folder!==filter.slice(7))return false;
-    const uses=data.entries.filter(p=>p.media?.includes(path)).map(p=>p.name);
+    const uses=postsUsing(path).map(p=>p.name);
     const terms=[f.name,f.description,f.folder,path,...uses].join(' ');
     return terms.toLowerCase().includes(search.trim().toLowerCase())
    }).sort((a,b)=>Number(info(b).favorite)-Number(info(a).favorite));

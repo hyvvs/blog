@@ -10,7 +10,7 @@ Open your private Studio bookmark at `/studio/` on the protected Cloudflare Work
 2. Choose **+ New**, a collection and a date. Write Markdown. Choose a lead and use **+ Media** to see media between paragraphs as you type. Set the permanent link, image description, margin note and project links before the first save.
 3. **Save draft** keeps the entry in private storage. Save before closing the tab. **Preview** and **Phone width** show the article in the reader.
 4. Choose **Published** and **Publish**. Studio saves to R2, sends published Markdown and referenced media to GitHub and starts the Pages workflow. Check **GitHub status**. A commit means GitHub accepted the files. **Live on Pages** means the deployed revision matches. Reopen the status to refresh or use **Check Pages builds** to inspect the workflow.
-5. **Update live** keeps the saved slug. To withdraw a post choose **Draft → Unpublish**. **Delete post** removes the saved entry. Both remove formerly live writing from the next successful build. Previously public files remain in Git history, caches and any copies already made.
+5. **Update live** keeps the saved slug. To withdraw a post choose **Draft → Unpublish**. Use **Archive** to file it privately or **Move to Trash** for a 30-day recovery window. See [Managing posts](#managing-posts). Previously public files remain in Git history, caches and any copies already made.
 
 A future date keeps an entry off GitHub until **Sync now** or another publication on or after that UTC date. The daily build only sees files already on GitHub. **Browse examples** opens the separate eleven-entry B2.2 journal at `/?examples=1`, including after real entries exist. The public homepage intentionally stays minimal until there is real writing.
 
@@ -37,6 +37,36 @@ Studio automatically cleans **new profile photos, lead images, inline images and
 - **Older uploads** — Existing library files, including those you reuse or reframe, keep their original data. To replace one, upload the source again, select the new copy wherever it is used, then save the profile or update the article. Earlier files can remain in Git history, caches and old backups.
 
 Check visible details like street signs or reflections yourself. Review videos, 3D files and embedded textures separately. Remote image links and files added directly to GitHub do not go through Studio’s upload service.
+
+## Managing posts
+
+Open **Posts** in Writing Studio. On a phone, tap **Posts +**. Typing in **Search posts** filters the list as you type without changing the open article.
+
+### Find a post
+
+- **All active** includes Draft, Live and Scheduled. Open this menu to choose one status or look in **Archived** or **Trash**. Search applies to the selected list. The public journal has its own search for published articles.
+- Enter a few words from the title, link, introduction, article, date, collection, series, note or image description. Try `lab pendulum`. Words can appear in different places. Capital letters and accents make no difference. **Esc** clears the text. **Enter** focuses the first match. Press **Enter** again to open it.
+- Select **Filters +** to choose a collection or sort by newest date, oldest date, title or last edit. **Reset** clears all filters and restores newest first. **Last edited** uses the last explicit save in Studio. Older entries without a recorded edit time follow in article date order until you save them again. Autosave, archiving and restoring do not change the edit time.
+- **Scheduled** means you chose Published with a future date. Use **GitHub status → Sync now** on or after the date in UTC, or publish another article then. The date alone does not start a deployment. Check **Live on Pages** to confirm delivery.
+
+### Archive, withdraw or delete
+
+| What you want | What to do |
+| --- | --- |
+| Keep working privately on a public post | Set **Status → Draft** and choose **Unpublish**. It stays in the active list. |
+| Put a saved post away indefinitely | At the bottom of **Write**, choose **Archive** and confirm the title. Look in **All active → Archived**. |
+| Remove a post with time to reconsider | Choose **Move to Trash** at the bottom of **Write** or in the archived post dialog. Confirm the title. |
+| Get a post back | Choose **Archived** or **Trash** in the status menu. Select the post and choose **Restore as draft**. Open it under **Draft** if you already had unsaved work open. |
+
+Archive and Trash move the last saved version. Check for unsaved edits first. For unpublished changes to a live article, download its Markdown or use **Draft → Unpublish** to keep those edits private. Never choose **Update live** just to make a backup.
+
+A withdrawn article disappears from the journal, public search, feed and sitemap after the next successful sync and deployment. The same applies to a live article you archive or move to Trash. Check **GitHub status** if it is still visible. Earlier public copies can remain in Git history, caches or downloads.
+
+Both lists reserve the original link and keep uploaded media. Restoration keeps the article date and opens a private draft, even for an article that used to be live or scheduled. Check **Preview** and the date before publishing again. A link in either list is skipped during ZIP imports.
+
+**Trash lasts 30 days.** The list shows the cutoff in your local time. At expiry you can no longer restore from Trash. The hosted service clears expired entries daily or on the next save. Local Studio clears expired entries on the next save. Uploads stay in the media library and can still be used by other posts. Separate recovery copies and older backups have their own lifetimes.
+
+**Private backup** includes archived articles and restores them to Archived. It excludes the text of posts in Trash. For a permanent copy, restore a trashed post first, then download a new private backup.
 
 ## Reading and research tools
 
@@ -87,7 +117,7 @@ Click **+ Lead media** next to the introduction. On a saved post, click its curr
 | --- | --- | --- |
 | Image | JPEG, PNG, WebP or AVIF | The existing image treatment on the index, full colour and enlargement in the article. |
 | Animation | GIF, animated WebP, MP4 or WebM | Animated images play as supplied. Video loops muted and has a Play or Pause button in the article. |
-| 3D model | A single self-contained GLB | The model turns slowly. Drag to rotate, use − or + to zoom, or select Reset to return to the starting view. If the file contains animation clips, the first clip plays. |
+| 3D model | A single self-contained GLB | The model turns slowly. Drag to rotate. Pinch or open ⋯ to zoom. Reset returns to the starting view. If the file contains animation clips, the first clip plays. |
 | Interactive | Pick a saved experiment, try a starter scene or upload HTML. | Readers can explore the figure using its own controls. |
 | Function graph | An equation such as `a*sin(x)` | An adjustable plot with a slider and point inspector. |
 | Media library | Select a saved image, video or model | Reuse a file in a new location. |
@@ -97,11 +127,17 @@ Click **+ Lead media** next to the introduction. On a saved post, click its curr
 3. Choose **Preview**, then **Phone width**. Open a post to use its controls. The index and collection artwork still open the article. In a model or simulation, focus the canvas and use the arrow keys to rotate, + and − to zoom, Space to pause or play and Home to reset. Reduced motion starts videos and simulations paused. GIF and WebP playback is controlled by the browser.
 4. Save as a draft or publish as usual. To change a published lead, replace it and choose **Update live**. The article URL stays the same. A file shared by other public posts stays online until the last reference is withdrawn.
 
+### Model and graph controls
+
+Drag a model to turn it. Pinch with two fingers or double-click to change the zoom. Choose **⋯** beside **Reset** to show the separate rotation and zoom buttons. Select **⋯** again or press **Esc** in the controls to close them. You can also use the arrow keys, plus, minus, Space and Home when the model has focus.
+
+The important choices stay visible, including playback, wave mode, gravity, steering and the graph slider. Each figure has its own controls. Graphs have zoom under **⋯**. Videos keep their playback button. Uploaded HTML keeps the controls its author supplied, including the custom steering and pendulum figures.
+
 ### Function graphs
 
 **Change a graph in place.** Select **Edit** below it or **Edit lead**. Change **Equation · y =** to redraw the live graph. **Description** sets its caption. Try the slider, then choose **Apply**. Use **Replace** to change the type of media.
 
-In either picker, choose **Function graph**. Type the right side of the equation. For example, enter `sin(a*x)` and choose **Insert graph**. In the article, vary **a** with the slider from −5 to 5. Move the pointer across the curve, drag on a phone, or focus the plot and press the left and right arrow keys to inspect **x** and **y**. Use **+**, **−** and **Reset** to change the view.
+In either picker, choose **Function graph**. Type the right side of the equation. For example, enter `sin(a*x)` and choose **Insert graph**. In the article, vary **a** with the slider from −5 to 5. Move the pointer across the curve, drag on a phone, or focus the plot and press the left and right arrow keys to inspect **x** and **y**. Open **⋯** for **+** and **−** or use those keys with the graph focused. **Reset** restores the original view.
 
 Use explicit multiplication, as in `2*x`. Formulas support `x`, `a`, `pi`, `e`, parentheses, `+`, `-`, `*`, `/`, `^` and the functions `sin`, `cos`, `tan`, `sqrt`, `abs`, `log` (natural logarithm), `exp`, `atan`, `floor` and `ceil`. Angles are in radians. Limit each expression to 120 characters. The graph samples the function, so check sharp changes and discontinuities separately.
 
@@ -257,7 +293,7 @@ Place the cursor between paragraphs and click **+ Media** in the writing toolbar
 | --- | --- |
 | Image | Choose a JPEG, PNG, WebP or AVIF. Choose **Edit** and replace “Describe the image” with a useful description. Readers can enlarge the image. |
 | Animation | Choose a GIF, animated WebP, MP4 or WebM. Video loops muted and has its own Play or Pause control. |
-| 3D model | Choose a self-contained GLB with embedded textures. Drag to turn it and use the zoom or reset buttons. |
+| 3D model | Choose a self-contained GLB with embedded textures. Drag to turn it, open **⋯** for zoom or choose **Reset**. |
 | Interactive | Choose a scene or your own HTML, adjust its starting settings and choose **Insert figure**. |
 | Function graph | Enter an equation, check the live graph and choose **Insert graph**. |
 | Media library | Reuse an image, video or model. |
@@ -286,8 +322,8 @@ If GitHub is unavailable, the private save survives. Use **Retry sync**. If the 
 
 - **Private backup** also includes Interactive names, descriptions, folders, favourites and version labels. Leave **Restore Interactive names, folders and favourites** selected on import. Select **Restore unused files** when offered to bring back library files that no article uses. Imported files receive fresh paths. Existing labels stay unchanged. These labels never enter the Published ZIP.
 
-- Save pending edits. **Markdown & backups → Uploaded media** lets you review, download and reuse uploads. **Private backup** contains saved posts, drafts, the profile, the profile photo, linked uploads and unused hosted uploads. Keep the ZIP encrypted outside this public repository. Remote HTTPS images are links. **Published ZIP** contains only the profile, due published posts and the local files they display.
-- **Import Markdown, ZIP or editor JSON** accepts a single Markdown file, a Studio ZIP or an earlier editor backup. ZIP imports skip existing slugs. Review the count and choose whether to include the profile and unused uploads. Profile changes can sync immediately. Entries arrive as drafts. Check the images and links before republishing. Import into a paused or clean Studio during disaster recovery. Compare existing GitHub content before resuming.
+- Save pending edits. **Markdown & backups → Uploaded media** lets you review, download and reuse uploads. **Private backup** contains saved posts, drafts, archived articles, the profile, the profile photo, linked uploads and unused hosted uploads. Keep the ZIP encrypted outside this public repository. Remote HTTPS images are links. **Published ZIP** contains only the profile, due published posts and the local files they display.
+- **Import Markdown, ZIP or editor JSON** accepts a single Markdown file, a Studio ZIP or an earlier editor backup. ZIP imports skip existing slugs. Review the count and choose whether to include the profile and unused uploads. Profile changes can sync immediately. Archived entries return to Archived. Other entries arrive as drafts. Check the images and links before republishing. Import into a paused or clean Studio during disaster recovery. Compare existing GitHub content before resuming.
 - The packaged HTML limit is 5 MB. Other uploads are limited to 15 MB each. ZIP imports allow 250 MB compressed, 300 MB expanded and 16 MB per file. Keep a second private copy of larger libraries. A ZIP excludes credentials, hosting configuration, Git sync state and the separate sample set. Preserve those assets separately. Keep the old source and storage until a validated restore and explicit retirement approval.
 - For a full recovery preserve a private snapshot of the R2 bucket, including the Git sync ownership ledger, and the same Worker configuration. If access to the wrapping secret is lost, revoke the old App in GitHub, disconnect and register a new one. Do not copy identity or App records between accounts. Never share keys in chat, frontend code or Git.
 - Sign out via **How it works → Sign out of Studio**. [Access logout](https://developers.cloudflare.com/cloudflare-one/access-controls/access-settings/session-management/) revokes the Access session across applications. On shared machines also sign out of Cloudflare and GitHub. Enable [Cloudflare two-factor authentication](https://developers.cloudflare.com/fundamentals/user-profiles/2fa/) with a hardware key or passkey where supported. Register a second method and store both providers' recovery codes offline. Use provider account recovery if locked out. Do not open the Worker to the public to regain access.
@@ -364,6 +400,8 @@ The instrument stayed in one place while I moved the target.
 ```
 
 The supported front matter is one field per line. Use JSON double quotes for multiline values or punctuation. Optional keys are `summary`, `note`, `image`, `alt`, `credit`, `source`, `repo` and `demo`. Use one lead field per article. Use `image` for still images and animated images, `lead: "images/part.glb"` for a GLB, MP4 or WebM upload, or `interactive: wave`, `interactive: knot` `interactive: steering`, `interactive: pendulum` or `interactive: lorenz` for a simulation. Graphs use `interactive: graph:sin%28a*x%29` or `![Sine curve](simulation:graph:sin%28a*x%29)` in the body. `series` and `part` group entries across collections. A slug defaults to the filename and stays fixed when the title changes. Use `images/example.jpg` for a media path under content, including inline Markdown images. Inline uploads can use regular Markdown, optional titles or reference definitions. The publisher includes only displayed images, so a Markdown example in a code block does not publish an upload. An absent local image blocks the build and leaves the previous deployment in place. Remote images require HTTPS. Markdown supports code fences, lists, links, tables and quotes. For math use double dollar signs for display equations. Pages with equations load KaTeX from jsDelivr. The site escapes raw HTML.
+
+Private management data lives in `.private/post-index.json` locally and in the protected `journal/files.json` object when hosted. Only active Markdown is considered by the publisher. The archive and Trash are outside that set. A daily Worker trigger at 03:17 UTC prunes expired records with a conditional write. Expired entries are hidden and cannot be restored even before that job runs.
 
 ### Inline Markdown
 

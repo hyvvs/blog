@@ -15,23 +15,76 @@ function validateEntry(p){
 function fromFiles(files){
  return {author:files.author,avatar:profilePhoto(files.avatar),portrait:profileFrame(files.portrait,files.avatar),links:profileLinks(files.links),bio:files.bio,revision:files.revision,entries:Object.entries(files.posts).map(([name,value])=>parsePost(value,name+'.md')).sort((a,b)=>b.date.localeCompare(a.date))};
 }
+// Keep withdrawal records and edit dates out of public Markdown. The publisher,
+// reader, RSS and sitemap all start from files.posts, never the private shelf.
+const trashLifetime=30*24*60*60*1000;
+function expireTrash(files,now){
+ let changed=false;
+ for(const [slug,item] of Object.entries(files.shelf||{})){
+  if(item.expiresAt&&item.expiresAt<=now){
+   delete files.shelf[slug];changed=true
+  }
+ }
+ return changed
+}
+function ownerLibrary(files){
+ const library=fromFiles(files),now=Date.now();
+ for(const post of library.entries){
+  post.modified=files.modified?.[post.slug]||null;
+  post.media=Array.from(postImages(post))
+ }
+ library.shelf=[];
+ for(const [slug,item] of Object.entries(files.shelf||{})){
+  if(item.expiresAt&&item.expiresAt<=now)continue;
+  const post=parsePost(item.markdown,slug+'.md');
+  library.shelf.push({...post,draft:true,modified:item.modified,expiresAt:item.expiresAt||null,media:Array.from(postImages(post))})
+ }
+ return library
+}
 function applyAction(files,action){
  if(action.revision!==files.revision)throw Error('Your library changed. Back up your draft and reload before saving.');
- if(action.kind==='profile'){
+ const now=Date.now();
+ expireTrash(files,now);
+ const {kind}=action;
+ if(kind==='profile'){
    const avatar=Object.hasOwn(action,'avatar')?profilePhoto(action.avatar):files.avatar;
    const portrait=Object.hasOwn(action,'portrait')?action.portrait:avatar===files.avatar?files.portrait:undefined;
    files.portrait=avatar?profileFrame(portrait,avatar):undefined;
    files.avatar=avatar;
    files.profileSaved=true;
    files.links=profileLinks(action.links);files.author=String(action.author||'').trim().slice(0,60)||'hyvvs';files.bio=String(action.bio||'').trim().slice(0,360);
- }else if(action.kind==='remove'){
-   if(!safeSlug.test(action.slug)||!Object.hasOwn(files.posts,action.slug))throw Error('Post not found.');
-   delete files.posts[action.slug];
- }else if(action.kind==='save'){
+ }else if(kind==='archive'||kind==='remove'||kind==='restore'){
+   const slug=action.slug;
+   if(typeof slug!=='string'||!safeSlug.test(slug))throw Error('Invalid post link.');
+   const shelf=files.shelf??={},modified=files.modified??={};
+   const held=Object.hasOwn(shelf,slug)?shelf[slug]:null;
+   const active=Object.hasOwn(files.posts,slug);
+   if(kind==='restore'){
+    if(!held||active)throw Error('Post unavailable. Reload the library.');
+    const post=parsePost(held.markdown,slug+'.md');
+    files.posts[slug]=writePost({...post,draft:true});
+    modified[slug]=held.modified;
+    delete shelf[slug]
+   }else if(held&&!held.expiresAt&&kind==='remove'&&!active){
+    held.expiresAt=now+trashLifetime
+   }else{
+    if(!active||held)throw Error('Post unavailable. Reload the library.');
+    shelf[slug]={markdown:files.posts[slug],modified:modified[slug]||null};
+    if(kind==='remove')shelf[slug].expiresAt=now+trashLifetime;
+    delete files.posts[slug];delete modified[slug]
+   }
+ }else if(kind==='save'){
    const p=action.post;validateEntry(p);
    if(action.original&&action.original!==p.slug)throw Error('Published links are permanent.');
    if(!action.original&&Object.hasOwn(files.posts,p.slug))throw Error('This link is already in use. Choose another.');
-   Object.defineProperty(files.posts,p.slug,{enumerable:true,configurable:true,writable:true,value:writePost(p)});
+   if(Object.hasOwn(files.shelf||{},p.slug))throw Error('This link is reserved in Archived or Trash. Restore that post or choose another link.');
+   if(action.archive){
+    if(action.original||!p.draft)throw Error('Only new private backups can import into Archived.');
+    (files.shelf??={})[p.slug]={markdown:writePost(p),modified:now}
+   }else{
+    (files.modified??={})[p.slug]=now;
+    Object.defineProperty(files.posts,p.slug,{enumerable:true,configurable:true,writable:true,value:writePost(p)})
+   }
  }else throw Error('Unknown action.');
  files.revision=crypto.randomUUID();
  return files;
@@ -130,8 +183,7 @@ async function handle(request,storage,authorized,local=false,github=null,example
    return dataResponse(await deploymentStatus(commit,storage.site))
   }
   if(path==='api/library'&&request.method==='GET'){
-   const files=await storage.read();const library=fromFiles(files);
-   for(const post of library.entries)post.media=Array.from(postImages(post));
+   const files=await storage.read();const library=ownerLibrary(files);
    return dataResponse({...library,examples,local,site:storage.site,github:github?await github.status():null});
   }
   if(request.method!=='POST'||request.headers.get('Origin')!==u.origin||request.headers.get('X-After-Hours')!=='studio')return result('Not allowed','text/plain',403);
@@ -177,8 +229,9 @@ async function handle(request,storage,authorized,local=false,github=null,example
   }
   if(path==='api/library'){
    const action=await request.json();const old=await storage.read();
-   const wasLive=Object.hasOwn(old.posts,action.slug||action.post?.slug)&&!parsePost(old.posts[action.slug||action.post?.slug],'old.md').draft;
-   const shouldPush=github&&(action.kind==='profile'||wasLive||action.post?.draft===false);
+   const slug=action.kind==='save'?action.post.slug:action.slug;
+   const wasLive=Object.hasOwn(old.posts,slug)&&!parsePost(old.posts[slug],slug+'.md').draft;
+   const shouldPush=github&&(action.kind==='profile'||wasLive||(action.kind==='save'&&action.post.draft===false));
    const revision=await storage.write(old,action);
    let delivery=null;
    if(shouldPush){
@@ -229,6 +282,14 @@ async function handle(request,storage,authorized,local=false,github=null,example
  return result(page(d,path,u.origin+'/'),'text/html; charset=utf-8')
 }
 const service={
+ // Expired posts are already inaccessible. Discard their text even if Studio
+ // stays idle. A simultaneous owner save wins and retries cleanup on write.
+ async scheduled(event,env){
+  const {etag,...files}=await storeFor(env.BUCKET).read();
+  if(etag&&expireTrash(files,Date.now())){
+   await env.BUCKET.put('journal/files.json',JSON.stringify(files),{onlyIf:{etagMatches:etag}})
+  }
+ },
  async fetch(req,env){
   const owner=await studioOwner(req,env);
   if(!owner)return result('Owner sign-in required.','text/plain',403);

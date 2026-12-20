@@ -43,29 +43,20 @@ const recovery=privateRecovery();
 function save(){dirty=true;recovery.schedule();$('state').textContent='Unsaved changes'}
 window.onbeforeunload=e=>{if(dirty&&!recovery.ready()){recovery.flush();e.preventDefault();e.returnValue=''}};
 function canLeave(){return !saving&&!uploading&&(!dirty||recovery.ready()||confirm('The latest edits are still unsaved. Leave anyway?'))}
-async function boot(selected){
+async function boot(selected,keepEditor=false){
  const r=await (await api('/api/library')).json();
  revision=r.revision;local=r.local;$('git').hidden=!local;
- data={...r,entries:r.entries.map(p=>({...p,original:p.slug}))};
- dirty=false;
+ data={shelf:[],...r,entries:r.entries.map(p=>({...p,original:p.slug}))};
  updateCloud(r.github);
  $('seriesNames').replaceChildren(...Array.from(new Set(data.entries.map(p=>p.series).filter(Boolean)),v=>new Option(v,v)));
  recovery.refresh();
+ if(keepEditor){rows();return}
+ dirty=false;
  if(data.entries.length)load(data.entries.find(p=>p.slug===selected)||data.entries[0]);
  else load(entry());
 }
 function entry(){
  return {key:uid(),name:'',g:1,slug:'',body:'',date:today(),note:'',dek:'',alt:'',credit:'',source:'',image:'',attachments:{},draft:true,repo:'',demo:''}
-}
-function rows(){
- const frag=document.createDocumentFragment();
- for(const p of list()){
-  const b=document.createElement('button');b.className='item'+(p.key===post.key?' on':'');
-  b.innerHTML='<small></small><strong></strong>';
-  b.children[0].textContent=(p.sample?'EXAMPLE':p.draft?'DRAFT':p.date>today()?'FUTURE':'LIVE')+'  /  '+labels[p.g];
-  b.children[1].textContent=p.name.trim()||'Untitled';b.onclick=()=>{if(canLeave())load(p)};frag.append(b)
- }
- $('items').replaceChildren(frag)
 }
 // The original textarea remains a plain Markdown fallback if the optional
 // editor bundle cannot load, and a synchronized source for toolbar actions.
@@ -101,18 +92,18 @@ function load(p){
  $('label').textContent=p.sample?'Example · edit to create a draft':'Your post';
  for(const [key,id] of Object.entries(fields))$(id).value=p[key]||'';$('slug').disabled=!!p.original;
  $('group').selectedIndex=p.g;$('status').selectedIndex=p.draft?0:1;$('status').disabled=!!p.sample;
- $('extras').open=false;$('erase').hidden=!p.original;$('md').hidden=!!p.sample;
+ $('extras').open=false;$('archive').hidden=$('erase').hidden=!p.original;$('md').hidden=!!p.sample;
  writer?.reset();$('editor').scrollTop=0;window.scrollTo(0,0);rows();resize();thumb();saveLabel()
 }
-function create(){if(!canLeave())return;const p=entry();load(p);$('titleField').focus()}
+function create(){if(!canLeave())return;postBrowser.clear();const p=entry();load(p);$('titleField').focus()}
 
 const photo=name=>name.startsWith('images/')?'/'+name:name;
 function autoSlug(p){
  const base=slugify(p.name)||'note-'+p.key;
- let slug=base,n=1;while(list().some(x=>x.key!==p.key&&x.slug===slug))slug=base+'-'+(++n);
+ let slug=base,n=1;while(list().some(x=>x.key!==p.key&&x.slug===slug)||data.shelf?.some(x=>x.slug===slug))slug=base+'-'+(++n);
  return slug
 }
-function change(){rows();resize();save();saveLabel()}
+function change(){resize();save();saveLabel()}
 for(const [k,id] of Object.entries(fields)){
  $(id).oninput=()=>{const v=$(id).value;post[k]=v;$(id).value=v;change()}
 }
@@ -362,7 +353,6 @@ $('profile').onclick=()=>{
  }
  draw()
 };
-$('erase').onclick=()=>modal('Delete this post?','<p>'+esc(post.name)+'</p><p>This removes the saved entry as well as any unsaved changes.</p>',[['Cancel',()=>{}],['Delete',()=>mutate({kind:'remove',slug:post.original}).then(()=>{recovery.finish();return boot()}).catch(trouble)]]);
 function markdown(p){
  const m={title:p.name,series:p.series,part:p.part,date:p.date,slug:p.slug||autoSlug(p),collection:labels[p.g],draft:p.draft,summary:p.dek,note:p.note,image:p.image,lead:p.asset,credit:p.credit,alt:p.alt,source:p.source,repo:p.repo,demo:p.demo,interactive:p.wave?'wave':p.knot?'knot':p.steering?'steering':p.experiment||''};
  return '---\n'+Object.entries(m).filter(([k,v])=>v!==''&&v!=null).map(([k,v])=>k+': '+JSON.stringify(v)).join('\n')+'\n---\n\n'+p.body+'\n'
@@ -374,9 +364,9 @@ async function backup(includeDrafts){
  for(const name of new Set([data.avatar,data.portrait?.original].filter(Boolean))){
   files['content/'+name]=new Uint8Array(await (await api('/'+name)).arrayBuffer())
  }
- const rows=data.entries.filter(p=>includeDrafts||(!p.draft&&p.date<=today()));
+ const rows=includeDrafts?[...data.entries,...data.shelf.filter(p=>!p.expiresAt).map(p=>({...p,archived:true}))]:data.entries.filter(p=>!p.draft&&p.date<=today());
  for(const p of rows){
-  files[(p.draft?'.private/drafts/':'content/posts/')+p.slug+'.md']=utf(markdown(p));
+  files[(p.archived?'.private/archived/':p.draft?'.private/drafts/':'content/posts/')+p.slug+'.md']=utf(markdown(p));
   for(const name of p.media||[]){
    const key=(p.draft?'.private/':'content/')+name;
    if(!files[key]){const r=await api('/'+name);files[key]=new Uint8Array(await r.arrayBuffer())}
@@ -434,7 +424,7 @@ $('restore').onchange=async()=>{
    if(total>300000000||x.originalSize>16000000)throw Error('The archive is too large to restore safely in this browser.');
    return true
   }});
-  const entries=Object.keys(zip).filter(k=>/^(content\/posts|\.private\/drafts)\/[a-z0-9-]+\.md$/.test(k)).map(k=>parse(fflate.strFromU8(zip[k])));
+  const entries=Object.keys(zip).filter(k=>/^(content\/posts|\.private\/drafts|\.private\/archived)\/[a-z0-9-]+\.md$/.test(k)).map(k=>({...parse(fflate.strFromU8(zip[k])),archived:k.startsWith('.private/archived/')}));
   const profile=zip['content/profile.json']?JSON.parse(fflate.strFromU8(zip['content/profile.json'])):null;
   for(const name of [profile?.avatar,profile?.portrait?.original].filter(Boolean)){
    if(typeof name!=='string'||!/^images\/[a-zA-Z0-9._-]+\.(png|jpe?g|gif|webp|avif)$/i.test(name)||!zip['content/'+name])throw Error('Invalid or missing profile photo in backup.')
@@ -450,8 +440,10 @@ $('restore').onchange=async()=>{
   const mediaChoice=loose.length?'<label><input id="restoreMedia" type="checkbox" style="width:auto"> Restore '+loose.length+' unused file'+(loose.length===1?'':'s')+'</label>':'';
   const restoreProfile=profile&&typeof profile.author==='string'&&profile.author.trim();
   const profileChoice=restoreProfile?'<p><label><input id="restoreProfile" type="checkbox" style="width:auto"> Restore the author profile from this backup</label> A connected profile syncs publicly, including the full photo. Studio removes location and camera tags from imported images.</p>':'';
-  const fresh=entries.filter(p=>!data.entries.some(q=>q.slug===p.slug));
-  modal('Import as drafts','<p>'+fresh.length+' new drafts. Existing links will be skipped. New entries stay private.</p>'+profileChoice+mediaChoice+catalogChoice,[['Import drafts',()=>{
+  const taken=new Set([...data.entries,...data.shelf].map(p=>p.slug));
+  const fresh=entries.filter(p=>{if(taken.has(p.slug))return false;taken.add(p.slug);return true});
+  const archived=fresh.filter(p=>p.archived).length;
+  modal('Import as drafts','<p>'+(fresh.length-archived)+' new drafts and '+archived+' archived posts. Existing links, including Trash, will be skipped. New entries stay private.</p>'+profileChoice+mediaChoice+catalogChoice,[['Import drafts',()=>{
    const withProfile=$('restoreProfile')?.checked;
    const withMedia=$('restoreMedia')?.checked,withCatalog=$('restoreLibrary')?.checked;
    (async()=>{
@@ -469,7 +461,7 @@ $('restore').onchange=async()=>{
       const buffer=zip['content/'+name]||zip['.private/'+name];if(!buffer){if(p.asset===name||p.body.includes('](media:'+name+')'))throw Error('The backup is missing '+name);continue}
       const path=await restoreImage(name);if(p.image===name)p.image=path;if(p.asset===name)p.asset=path;p.body=p.body.replaceAll(name,path)
      }
-     await mutate({kind:'save',post:p})
+     await mutate({kind:'save',post:p,archive:p.archived})
     }
     if(withMedia)for(const key of loose)await restoreImage(key.slice('.private/'.length));
     if(withCatalog)await restoreCatalog(catalog,uploaded);
@@ -478,7 +470,7 @@ $('restore').onchange=async()=>{
      const portrait=profile.portrait?{...profile.portrait,original:await restoreImage(profile.portrait.original)}:null;
      await mutate({kind:'profile',author:profile.author,bio:profile.bio,links:profile.links||[],avatar,portrait})
     }
-    await boot();toast('Imported '+fresh.length+' drafts'+(withProfile?' and profile':''))
+    await boot();toast('Imported '+(fresh.length-archived)+' drafts'+(archived?' and '+archived+' archived posts':'')+(withProfile?' and profile':''))
    })().catch(trouble)
   }],['Cancel',()=>{}]])
  }catch(e){trouble(e)}
@@ -495,7 +487,7 @@ async function archiveMedia(files){
 }
 function manage(){
  const location=insertionPoint();
- modal('Markdown & backups','<p>Download published Markdown and media to your repository’s content folder. A private backup includes drafts and the profile. Hosted backups also include unused uploads. Keep it outside Git. Save your changes first.</p>',[['Uploaded media',()=>{browseMedia('',location,true).catch(mediaIssue);return false}],['Published ZIP',()=>backup(false).catch(trouble)],['Private backup',()=>backup(true).catch(trouble)],['Import Markdown, ZIP or editor JSON',()=>{if(canLeave()){$('restore').value='';$('restore').click()}}]])
+ modal('Markdown & backups','<p>Download published Markdown and media to your repository’s content folder. A private backup includes drafts, archived posts and the profile. Trash is excluded. Hosted backups also include unused uploads. Keep it outside Git. Save your changes first.</p>',[['Uploaded media',()=>{browseMedia('',location,true).catch(mediaIssue);return false}],['Published ZIP',()=>backup(false).catch(trouble)],['Private backup',()=>backup(true).catch(trouble)],['Import Markdown, ZIP or editor JSON',()=>{if(canLeave()){$('restore').value='';$('restore').click()}}]])
 }
 $('backups').onclick=$('manage').onclick=manage;
 $('how').onclick=()=>modal('After Hours','<p>Set your author profile once. Choose New, write in Markdown and preview. Save as a draft or select Published and save to put the post on the index. Changing a published post to Draft takes it offline.</p><p>Choose a lead or leave it empty. Select + Media or a + between paragraphs. Preview your file, graph or simulation before inserting. Custom interactive accepts offline HTML and includes a prompt you can copy. Use the Media library to reuse uploads. In Write, drag Move to reposition a figure or drop it at another figure’s left or right edge to pair them. Drag the divider to adjust column widths. Click Move to swap or separate the figures. Drag a corner to resize a figure. Use Edit to change the equation, description or width, replace, duplicate or remove a figure. Choose Markdown to see the source.</p><p>'+(local?'This editor writes to your local checkout. Commit and push content to update GitHub.':'Choose Connect GitHub once to publish directly to hyvvs/blog. Published posts are public on GitHub. Drafts and examples stay here. <a target="_top" href="/cdn-cgi/access/logout">Sign out of Studio</a>')+'</p>',[['Close',()=>{}]]);

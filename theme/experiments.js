@@ -104,7 +104,7 @@ function graphView(canvas,tools,button,formula,state,isActive){
  const zoom=k=>{span=Math.max(1,Math.min(24,span*k));point=Math.min(span,Math.max(-span,point));draw()};
  const reset=()=>{factor=1;span=6;point=1;draw()};
  slider.oninput=()=>{factor=Number(slider.value);draw()};
- button('−',()=>zoom(1.5),'Zoom out');button('+',()=>zoom(1/1.5),'Zoom in');button('Reset',reset);
+ viewControls(tools,button,reset,()=>zoom(1.5),()=>zoom(1/1.5));
  canvas.setAttribute('aria-label','y = '+formula+'. Drag or use left and right arrows to inspect x. Use the slider to vary a.');
  function inspect(e){
   if(!isActive())return;

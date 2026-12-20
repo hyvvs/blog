@@ -55,6 +55,30 @@ function loadViewer(base){
  });
  return modelScript
 }
+// A compact disclosure keeps the less frequent, single-tap alternatives to
+// gestures reachable on touch screens and keyboards, including in pairs.
+function viewControls(tools,button,reset,zoomOut,zoomIn,rotate){
+ button('Reset',reset);
+ const toggle=button('⋯',()=>expand(extra.hidden),rotate?'Rotate and zoom':'Zoom controls');
+ toggle.title=toggle.getAttribute('aria-label');
+ const extra=document.createElement('span');
+ extra.className='viewOptions';
+ extra.setAttribute('role','group');extra.setAttribute('aria-label',toggle.title);
+ if(rotate)extra.append(button('Rotate ↻',rotate));
+ extra.append(button('−',zoomOut,'Zoom out'),button('+',zoomIn,'Zoom in'));
+ tools.append(extra);
+ function expand(open){
+  extra.hidden=!open;toggle.setAttribute('aria-expanded',String(open))
+ }
+ expand(false);
+ tools.addEventListener('keydown',e=>{
+  if(e.key==='Escape'&&!extra.hidden){
+   e.stopPropagation();e.preventDefault();expand(false);toggle.focus()
+  }
+ });
+ tools.addEventListener('focusout',e=>{if(!tools.contains(e.relatedTarget))expand(false)})
+}
+
 function createLead(p,base,reduced,figure=null,state={},host=null){
  const {kind,src,alt,credit,source}=p.lead;
  const layer=host?.layer||document.createElement('div'),tools=host?.tools||document.createElement('div'),ink=document.createElement('div');
@@ -122,7 +146,6 @@ function createLead(p,base,reduced,figure=null,state={},host=null){
   let drag,knotModel,paint,previous=0,edit,visible=true;
   saveView=()=>Object.assign(state,{angle,tilt,zoom,time,waveMode,mode,dose});
   canvas=document.createElement('canvas');canvas.className='live';
-  canvas.setAttribute('aria-label',alt+'. Drag or use arrows to rotate, plus and minus to zoom, Space to pause and Home to reset.');
   layer.append(canvas,ink);
   const draw=()=>paint?.(angle,tilt,zoom,0);
   const limit=t=>Math.max(-1.48,Math.min(1.48,t));
@@ -139,7 +162,6 @@ function createLead(p,base,reduced,figure=null,state={},host=null){
    }
    frame=requestAnimationFrame(tick)
   };
-  button('Rotate ↻',()=>{angle+=.44;draw()});
   if(experiment||steering){
    const view=new IntersectionObserver(entries=>{visible=entries.at(-1).isIntersecting});
    view.observe(canvas);
@@ -197,17 +219,35 @@ function createLead(p,base,reduced,figure=null,state={},host=null){
    }).catch(fail)
   }
   pause=button(paused?'Play':'Pause',toggle);
-  button('−',()=>scale(1/1.18),'Zoom out');button('+',()=>scale(1.18),'Zoom in');button('Reset',reset);
+  viewControls(tools,button,reset,()=>scale(1/1.18),()=>scale(1.18),()=>{angle+=.44;draw()});
+  canvas.classList.add('orbit');
+  canvas.setAttribute('aria-label',alt+'. Drag or use arrows to rotate, pinch or use plus and minus to zoom, Space to pause and Home to reset.');
+  const points=new Map();
+  function startGesture(){
+   const [a,b]=points.values();
+   if(b)drag={distance:Math.max(1,Math.hypot(b.x-a.x,b.y-a.y)),zoom};
+   else drag=a?{...a,angle,tilt}:null;
+   canvas.style.cursor=drag?'grabbing':'grab'
+  }
   canvas.onpointerdown=e=>{
-   if(!article||!e.isPrimary)return;
+   if(!article||points.size>=2||e.button!==0)return;
    canvas.focus({preventScroll:true});canvas.setPointerCapture(e.pointerId);
-   drag=[e.clientX,e.clientY,angle,tilt];canvas.style.cursor='grabbing'
+   points.set(e.pointerId,{x:e.clientX,y:e.clientY});startGesture()
   };
   canvas.onpointermove=e=>{
-   if(!drag)return;
-   angle=drag[2]+(e.clientX-drag[0])*.009;tilt=limit(drag[3]+(e.clientY-drag[1])*.007);draw()
+   if(!points.has(e.pointerId))return;
+   points.set(e.pointerId,{x:e.clientX,y:e.clientY});
+   if(drag.distance){
+    const [a,b]=points.values();
+    scale(drag.zoom*Math.hypot(b.x-a.x,b.y-a.y)/(drag.distance*zoom))
+   }else{
+    angle=drag.angle+(e.clientX-drag.x)*.009;tilt=limit(drag.tilt-(e.clientY-drag.y)*.007);draw()
+   }
   };
-  canvas.onlostpointercapture=()=>{drag=null;canvas.style.cursor='grab'};
+  canvas.onlostpointercapture=canvas.onpointerup=canvas.onpointercancel=e=>{
+   if(points.delete(e.pointerId))startGesture()
+  };
+  canvas.ondblclick=()=>{if(article)scale(zoom>(cfg?.zoom??1)?(cfg?.zoom??1)/zoom:1.55)};
   canvas.onkeydown=e=>{
    switch(e.key){
     case 'ArrowLeft':angle-=.14;break;

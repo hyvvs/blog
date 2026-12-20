@@ -142,10 +142,40 @@ dialog{background:#101112;color:#f5f5f5;border:1px solid #414346;width:min(92%,5
 #copyList button{overflow-wrap:anywhere;min-width:0}#copyList button:last-child{flex:none}
 #msg #noteType,#msg #noteValue,#msg #noteKey,#msg #noteUrl{width:100%;margin-bottom:10px}
 #state{max-width:60%;text-align:right}
+#postTools{margin:0 22px 12px;font-size:14px}
+#findPosts{padding-top:4px;font-size:16px}
+.postScope,#postOptions label{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.postScope button{white-space:nowrap;color:#c5c6c7;min-height:36px}
+.postScope button:hover,#filters[aria-expanded=true]{color:white}
+#postStatus,#postOptions select{border:0;width:auto;max-width:65%;padding:8px 0}
+#postOptions{border-top:1px solid var(--hair);padding:4px 0}
+#postOptions label{color:var(--muted);font-size:13px}
+#postOptions select{color:#eee;text-align:right}
+#postSummary{border-top:1px solid var(--hair)}
+#items .emptyList{font-size:14px;color:var(--muted);margin:8px 10px 24px}
+#items .item .expiry{display:block;margin-top:8px}
+#msg p{overflow-wrap:anywhere}
+.foot{flex-wrap:wrap;gap:8px 16px}.foot #archive{color:#eee}.foot #md{margin-left:auto}
+@media(max-width:685px){#postTools select{font-size:16px}#postTools button{min-height:42px}}
 </style>
 <div class="top"><div class="brand"><i class="slash"></i><span id="brandname">After Hours</span><small>Editor</small><button id="showRail">Posts +</button></div><div class="switch"><button id="write" class="on">Write</button><button id="view">Preview</button></div><div class="actions"><button id="backups">Backup</button><button id="export" class="light">Save post</button></div></div>
 <div class="work" id="workspace">
-<aside id="rail"><div class="railHead"><h2>Posts</h2><button class="light" id="add">+ New</button></div><div id="items"></div><div class="railFoot"><button id="recover" hidden></button><button id="profile">Author profile ↗</button><button id="cloud" hidden><span id="cloudTitle">Connect GitHub</span><em id="cloudState">hyvvs/blog · main</em></button><button id="git" hidden>Publish to GitHub</button><button id="manage">Markdown &amp; backups</button><a href="/" style="color:inherit;font-size:14px">Open journal</a><a href="/?examples=1" target="_blank" rel="noopener" style="color:inherit;font-size:14px">Browse examples</a><button id="how">How it works ↗</button></div></aside>
+<aside id="rail"><div class="railHead"><h2>Posts</h2><button class="light" id="add">+ New</button></div><div id="postTools">
+ <input id="findPosts" type="search" placeholder="Search posts" aria-label="Search posts" aria-controls="items" autocomplete="off">
+ <div class="postScope">
+  <select id="postStatus" aria-label="Filter by status">
+   <option value="active">All active</option><option value="draft">Draft</option><option value="live">Live</option><option value="scheduled">Scheduled</option>
+   <option value="archived">Archived</option><option value="trash">Trash</option>
+  </select>
+  <button id="filters" aria-expanded="false" aria-controls="postOptions">Filters +</button>
+ </div>
+ <div id="postOptions" hidden>
+  <label>Collection<select id="postGroup"><option value="">All collections</option><option>Projects</option><option>Writing</option><option>Studies</option><option>Lab</option></select></label>
+  <label>Sort by<select id="postSort"><option value="date">Newest date</option><option value="oldest">Oldest date</option><option value="name">Title A–Z</option><option value="modified">Last edited</option></select></label>
+ </div>
+ <div class="postScope" id="postSummary" hidden><small id="postCount" role="status"></small><button id="clearPosts">Reset</button></div>
+</div>
+<div id="items"></div><div class="railFoot"><button id="recover" hidden></button><button id="profile">Author profile ↗</button><button id="cloud" hidden><span id="cloudTitle">Connect GitHub</span><em id="cloudState">hyvvs/blog · main</em></button><button id="git" hidden>Publish to GitHub</button><button id="manage">Markdown &amp; backups</button><a href="/" style="color:inherit;font-size:14px">Open journal</a><a href="/?examples=1" target="_blank" rel="noopener" style="color:inherit;font-size:14px">Browse examples</a><button id="how">How it works ↗</button></div></aside>
 <div id="editor"><div class="sheet">
 <div class="h"><small id="label">New post</small><span id="state" aria-live="polite"></span></div>
 <textarea id="titleField" rows="1" autocomplete="off" placeholder="Post title" aria-label="Post title"></textarea>
@@ -165,7 +195,7 @@ dialog{background:#101112;color:#f5f5f5;border:1px solid #414346;width:min(92%,5
 <label><span class="cap">Lead description</span><input id="alt"></label><label><span class="cap">Lead credit</span><input id="credit"></label>
 <label><span class="cap">Repository URL</span><input id="repo" type="url"></label><label><span class="cap">Demo URL</span><input id="demo" type="url"></label><label><span class="cap">Margin note</span><textarea rows="3" id="note"></textarea></label>
 <p class="hint">A post link stays the same when you change the title. Choose it before your first save.</p></details>
-<div class="foot"><button id="erase" class="textbtn">Delete post</button><button id="md" class="border">Download Markdown ↓</button></div>
+<div class="foot"><button id="archive" class="textbtn">Archive</button><button id="erase" class="textbtn">Move to Trash</button><button id="md" class="border">Download Markdown ↓</button></div>
 </div></div></div>
 <div id="viewer" hidden><div id="viewbar"><a style="color:inherit" href="/" target="_blank">View journal</a><button id="phone">Phone width</button><small>Draft preview</small></div><iframe id="preview" title="Blog preview" sandbox="allow-scripts allow-popups allow-popups-to-escape-sandbox"></iframe></div>
 <input id="file" type="file" hidden accept="image/png,image/jpeg,image/gif,image/webp,image/avif"><input type="file" hidden id="restore" accept=".json,.md,.zip">

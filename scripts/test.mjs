@@ -1023,3 +1023,87 @@ test('Opt-in HTML controls edit only their JSON data, preserve ordinary files an
   {type:'select',options:['on'],value:'off',label:'Mode'},{label:'Flag',value:'1',type:'toggle'}])
   assert.throws(()=>parse(wrap({speed:field})))
 });
+
+test('Archive holds a complete post privately, reserves its slug and always restores a draft',async t=>{
+ const {db,dir}=temporary(t),slug=sample.slug;
+ const update=action=>db.write(db.read(),{revision:db.read().revision,...action});
+ const library=async()=>await (await lib.handle(request('api/library'),db,true)).json();
+ const post={...sample,draft:false,series:'Light',part:'3',body:sample.body+'\n\n![A](media:images/clock.glb)'};
+ update({kind:'save',post});
+ const current=db.read(),saved=await library();
+ assert.ok(saved.entries[0].modified>0);
+ assert.doesNotMatch(current.posts[slug],/modified|expiresAt|shelf/);
+ update({kind:'archive',slug});
+ assert.throws(()=>db.write(current,{revision:current.revision,kind:'remove',slug}),/changed/);
+ assert.throws(()=>update({kind:'save',post}),/reserved/);
+ assert.throws(()=>update({kind:'save',post,original:slug}),/reserved/);
+ assert.ok(!fs.existsSync(dir+'/content/posts/'+slug+'.md'));
+ const archived=await library();
+ assert.deepEqual(archived.entries,[]);assert.equal(archived.shelf[0].body,post.body);
+ assert.deepEqual(archived.shelf[0].media.sort(),['images/clock.glb','images/test.png']);
+ assert.equal(archived.shelf[0].expiresAt,null);
+ assert.equal((await lib.handle(request('posts/a-note/'),db,false)).status,404);
+ for(const p of ['','feed.xml'])assert.doesNotMatch(await (await lib.handle(request(p),db,false)).text(),/A field note|clock\.glb/);
+ assert.equal((await lib.handle(request('api/library'),db,false)).status,403);
+ update({kind:'restore',slug});
+ const restored=await library();
+ assert.deepEqual(restored.shelf,[]);assert.deepEqual(restored.entries[0],{...saved.entries[0],draft:true});
+ assert.ok(fs.existsSync(dir+'/.private/drafts/'+slug+'.md'));
+ assert.throws(()=>update({kind:'restore',slug}),/unavailable/);
+ update({kind:'remove',slug});update({kind:'restore',slug});
+ assert.equal((await library()).entries[0].draft,true)
+});
+
+test('Trash enforces 30 days on the server and never purges archived posts or shared uploads',async t=>{
+ t.mock.timers.enable({apis:['Date'],now:Date.parse('2026-03-20T14:00:00Z')});
+ const {db}=temporary(t),slug=sample.slug;
+ const update=action=>db.write(db.read(),{revision:db.read().revision,...action});
+ const library=async()=>await (await lib.handle(request('api/library'),db,true)).json();
+ await db.put(sample.image,new Uint8Array([1,2]));
+ update({kind:'save',post:sample});update({kind:'archive',slug});update({kind:'remove',slug});
+ update({kind:'save',post:{...sample,slug:'second'},archive:true});
+ assert.throws(()=>update({kind:'remove',slug}),/unavailable/);
+ const duration=30*24*60*60*1000;
+ assert.equal((await library()).shelf.find(p=>p.slug===slug).expiresAt,Date.now()+duration);
+ t.mock.timers.tick(duration-1);
+ assert.equal((await library()).shelf.length,2);
+ assert.throws(()=>update({kind:'save',post:sample}),/reserved/);
+ t.mock.timers.tick(1);
+ assert.deepEqual((await library()).shelf.map(p=>p.slug),['second']);
+ assert.throws(()=>update({kind:'restore',slug}),/unavailable/);
+ update({kind:'save',post:sample});
+ assert.deepEqual(Object.keys(db.read().shelf),['second']);
+ assert.equal(db.get(sample.image).length,2)
+});
+
+test('Scheduled Trash cleanup is conditional on the storage revision and leaves other data intact',async()=>{
+ const {default:worker}=await import('data:text/javascript;base64,'+Buffer.from(bundle(true)).toString('base64'));
+ let stored={revision:'abc',posts:{active:'stay'},shelf:{past:{markdown:'old',expiresAt:Date.now()-1},held:{markdown:'kept'},later:{markdown:'future',expiresAt:Date.now()+86400000}}};
+ let writes=0;
+ const env={BUCKET:{
+  async get(k){assert.equal(k,'journal/files.json');return {etag:'tag',json:()=>structuredClone(stored)}},
+  async put(k,v,o){assert.equal(k,'journal/files.json');assert.deepEqual(o.onlyIf,{etagMatches:'tag'});stored=JSON.parse(v);writes++}
+ }};
+ const expected=structuredClone(stored);delete expected.shelf.past;
+ await worker.scheduled({},env);await worker.scheduled({},env);
+ assert.deepEqual(stored,expected);assert.equal(writes,1)
+});
+
+test('Publication removes withdrawn posts and only their exclusive files, with no silent republication',async()=>{
+ const git=gitMock(),files={author:'A',posts:{},revision:'new'};
+ const sync=owned=>lib.publishTree(files,{get:name=>Buffer.from(name)},owned,git.api,()=>{});
+ const update=action=>lib.applyAction(files,{revision:files.revision,...action});
+ const slug=sample.slug;
+ update({kind:'save',post:{...sample,draft:false,body:'![Only here](images/only.jpg)'}});
+ update({kind:'save',post:{...sample,draft:false,slug:'other'}});
+ const start=await sync({});
+ update({kind:'archive',slug});
+ const next=await sync(start.owned);
+ assert.ok(next.changed);assert.ok(git.remote.has('content/images/test.png'));assert.ok(!git.remote.has('content/images/only.jpg'));
+ assert.ok(!git.remote.has('content/posts/'+slug+'.md'));
+ update({kind:'restore',slug});assert.equal((await sync(next.owned)).changed,false);
+ update({kind:'remove',slug:'other'});
+ const last=await sync(next.owned);
+ assert.ok(!git.remote.has('content/images/test.png'));assert.ok(git.remote.has('content/.studio-published'));
+ update({kind:'restore',slug:'other'});assert.equal((await sync(last.owned)).changed,false)
+});

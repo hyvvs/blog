@@ -8,6 +8,7 @@ export function disk(engine,dir=root){
  const media=(name,live)=>path.join(live?base:priv,name);
  const permitted=engine.isMedia;
  const write=(file,raw)=>{fs.mkdirSync(path.dirname(file),{recursive:true});fs.writeFileSync(file+'.tmp',raw);fs.renameSync(file+'.tmp',file)};
+ const indexPath=path.join(priv,'post-index.json');
  const read=()=>{
   const profile=JSON.parse(fs.readFileSync(path.join(base,'profile.json'),'utf8'));
   const posts=Object.create(null);
@@ -19,7 +20,9 @@ export function disk(engine,dir=root){
     posts[p.slug]=d?engine.writePost({...p,draft:true}):raw
    }
   }
-  return {...profile,posts,revision:createHash('sha256').update(JSON.stringify([profile,posts])).digest('hex')};
+  const {modified={},shelf={}}=fs.existsSync(indexPath)?JSON.parse(fs.readFileSync(indexPath,'utf8')):{};
+  for(const name of Object.keys(shelf))if(Object.hasOwn(posts,name))throw Error('A private archive or trash entry already has the link '+name+'. Resolve the duplicate before publishing.');
+  return {...profile,posts,modified,shelf,revision:createHash('sha256').update(JSON.stringify([profile,posts,modified,shelf])).digest('hex')};
  };
  const recovery=path.join(priv,'recovery');
  const copyFile=id=>path.join(recovery,id+'.json');
@@ -71,15 +74,21 @@ export function disk(engine,dir=root){
    }
    write(path.join(base,'profile.json'),JSON.stringify({author:next.author,bio:next.bio,links:next.links,avatar:next.avatar||undefined,portrait:next.portrait},null,2)+'\n');
   }else{
-   const key=action.post?.slug||action.slug;
-   if(action.kind==='save'){
-    const p=action.post;
+   const key=action.kind==='save'?action.post.slug:action.slug;
+   const held=Object.hasOwn(next.shelf,key);
+   if(!held){
+    const p=engine.parsePost(next.posts[key],key+'.md');
     if(!p.draft)for(const m of engine.postImages(p)){
      if(permitted(m)&&fs.existsSync(media(m,false)))write(media(m,true),fs.readFileSync(media(m,false)))
     }
     write(pathOf(key,p.draft),next.posts[key]);
+    fs.rmSync(pathOf(key,!p.draft),{force:true})
    }
-   for(const d of [true,false])if(action.kind==='remove'||d!==!!action.post.draft)fs.rmSync(pathOf(key,d),{force:true})
+  }
+  // Persist the private copy before withdrawing either Markdown file.
+  write(indexPath,JSON.stringify({modified:next.modified,shelf:next.shelf}));
+  if(action.kind==='archive'||action.kind==='remove'){
+   for(const d of [true,false])fs.rmSync(pathOf(action.slug,d),{force:true})
   }
   return read().revision;
  },get(name){if(!permitted(name))return;for(const pub of [true,false])if(fs.existsSync(media(name,pub)))return fs.readFileSync(media(name,pub))},
