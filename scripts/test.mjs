@@ -154,6 +154,62 @@ test('Author profile photo appears in private examples, previews and static page
  assert.equal((await lib.handle(request(avatar),db,false)).status,404);
  assert.equal(lib.transform(lib.fromFiles(db.read()),'/blog/').avatar,'');
 });
+test('Profile framing stays in bounds, centred on the saved point across zoom and aspect ratios',()=>{
+ const rect=new Function(read('studio/portrait.js')+'\nreturn portraitRect')();
+ assert.deepEqual(rect(1200,600,{x:.5,y:.5,zoom:1}),{left:300,top:0,edge:600,x:.5,y:.5});
+ assert.deepEqual(rect(600,1200,{x:1,y:0,zoom:2}),{left:300,top:0,edge:300,x:.75,y:.125});
+ for(const [w,h] of [[803,401],[401,803],[512,512]])for(const zoom of [1,1.81,5]){
+  for(const [x,y] of [[-1,2],[.62,.49],[2,-1]]){
+   const crop=rect(w,h,{x,y,zoom});
+   assert.ok(crop.left>=0&&crop.top>=0&&crop.left+crop.edge<=w+1e-8&&crop.top+crop.edge<=h+1e-8);
+   const reopened=rect(w,h,{x:crop.x,y:crop.y,zoom});
+   assert.ok(Math.abs(reopened.left-crop.left)<1e-8&&Math.abs(reopened.top-crop.top)<1e-8);
+  }
+ }
+});
+test('Profile saves keep the exact original for enlargement and the framed thumbnail for bylines',async t=>{
+ const {db,dir}=temporary(t),avatar='images/thumb.webp',original='images/full.png';
+ const portrait={original,x:.2,y:.6,zoom:2};
+ const save=changes=>db.write(db.read(),{kind:'profile',revision:db.read().revision,author:'Test',avatar,...changes});
+ db.put(avatar,Buffer.from('thumb'));db.put(original,Buffer.from('uncropped'));
+ for(const invalid of [{x:-.2},{y:1.1},{zoom:0},{zoom:5.1},{x:'0'},{y:NaN},{original:'images/other.glb'},{original:'../private.jpg'}]){
+  assert.throws(()=>save({portrait:{...portrait,...invalid}}),/profile photo/);
+ }
+ assert.throws(()=>save({portrait:{...portrait,original:'images/missing.png'}}),/Missing profile photo/);
+ save({portrait});save({bio:'New bio'});
+ assert.deepEqual(JSON.parse(fs.readFileSync(path.join(dir,'content/profile.json'))).portrait,portrait);
+ const profile=lib.fromFiles(db.read()),site=lib.transform(profile,'/blog/');
+ assert.deepEqual([...lib.publicImages(profile)],[avatar,original]);
+ assert.equal(site.avatar,'/blog/'+avatar);assert.equal(site.originalPhoto,'/blog/'+original);
+ assert.equal(await (await lib.handle(request(original),db,false)).text(),'uncropped');
+ for(const route of [request('?examples=1'),request('api/preview',{...sample,avatar,portrait})]){
+  const html=await (await lib.handle(route,db,true)).text();
+  assert.ok(html.includes('"avatar":"/images/thumb.webp"'));
+  assert.ok(html.includes('"originalPhoto":"/images/full.png"'));
+ }
+ save({avatar:''});
+ assert.equal((await lib.handle(request(original),db,false)).status,404);
+ assert.equal(lib.fromFiles(db.read()).portrait,undefined);
+});
+test('Reframing publishes only the new thumbnail, and preserves shared originals on removal',async()=>{
+ const git=gitMock(),files={author:'Test',revision:'new',posts:{}},original='images/landscape.jpg';
+ const send=owned=>lib.publishTree(files,{get:name=>Buffer.from(name)},owned,git.api,()=>{});
+ const save=(avatar,zoom)=>lib.applyAction(files,{kind:'profile',revision:files.revision,author:'Test',avatar,portrait:avatar?{original,x:.4,y:.5,zoom}:null});
+ save('images/first.webp',2);
+ const first=await send({}),sha=git.remote.get('content/'+original);
+ assert.ok(sha&&git.remote.has('content/images/first.webp'));
+ save('images/next.webp',3);
+ const second=await send(first.owned);
+ assert.equal(git.remote.get('content/'+original),sha);
+ assert.deepEqual(JSON.parse(git.blobs.get(git.remote.get('content/profile.json')).toString()).portrait,files.portrait);
+ assert.ok(git.remote.has('content/images/next.webp')&&!git.remote.has('content/images/first.webp'));
+ files.posts['a-note']=lib.writePost({...sample,draft:false,image:original});
+ save('');
+ const third=await send(second.owned);
+ assert.ok(!git.remote.has('content/images/next.webp'));assert.equal(git.remote.get('content/'+original),sha);
+ delete files.posts['a-note'];await send(third.owned);
+ assert.ok(!git.remote.has('content/'+original));
+});
 test('Saving a profile can publish before the first post, with safe avatar replacement and removal',async()=>{
  const git=gitMock(),storage={get:name=>Buffer.from(name)};
  const files={author:'hyvvs',bio:'',revision:'new',posts:{secret:lib.writePost({...sample,slug:'secret'})}};

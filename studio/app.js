@@ -279,7 +279,7 @@ async function preview(repair=true){
  const session=previewSession=new AbortController(),{signal}=session;
  $('view').disabled=true;
  try{
-  const p=prepared();const r=await api('/api/preview',{...p,author:data.author,avatar:data.avatar,bio:data.bio,links:data.links});
+  const p=prepared();const r=await api('/api/preview',{...p,author:data.author,avatar:data.avatar,portrait:data.portrait,bio:data.bio,links:data.links});
   const html=await r.text(),id=r.headers.get('X-Preview-ID'),frame=$('preview');
   if(signal.aborted)return;
   if(!id)throw Error('Refresh Studio after saving your draft, then try Preview again.');
@@ -319,24 +319,6 @@ async function preview(repair=true){
 $('view').onclick=()=>preview();$('write').onclick=write;
 $('phone').onclick=()=>{$('phone').textContent=$('preview').classList.toggle('phone')?'Full width':'Phone width'};
 $('showRail').onclick=()=>{write();$('rail').classList.toggle('open')};$('add').onclick=create;
-// Make a small, square copy in the browser. The original, including camera metadata, stays on this device.
-async function preparePortrait(file){
- if(!/^image\/(png|jpeg|webp|gif|avif)$/i.test(file.type)||file.size>15000000)throw Error('Choose a JPEG, PNG, GIF, AVIF or WebP under 15 MB.');
- const url=URL.createObjectURL(file);
- try{
-  const img=new Image();img.src=url;await img.decode();
-  const w=img.naturalWidth,h=img.naturalHeight,edge=Math.min(w,h);
-  if(!edge)throw Error('Choose another image.');
-  const canvas=document.createElement('canvas');
-  canvas.width=canvas.height=Math.min(edge,512);
-  const ctx=canvas.getContext('2d');
-  ctx.imageSmoothingQuality='high';
-  ctx.drawImage(img,(w-edge)/2,(h-edge)/2,edge,edge,0,0,canvas.width,canvas.height);
-  const blob=await new Promise(resolve=>canvas.toBlob(resolve,'image/webp',.92));
-  if(!blob)throw Error('The photo could not be prepared.');
-  return blob
- }finally{URL.revokeObjectURL(url)}
-}
 async function uploadMedia(body,mime){
  const r=await fetch('/api/upload',{method:'POST',redirect:'error',headers:{...headers,'Content-Type':mime},body});
  if(!r.ok)throw Error(r.status===400?(await r.text()).slice(0,180):'Upload failed. Check your connection and sign-in.');
@@ -344,9 +326,11 @@ async function uploadMedia(body,mime){
 }
 $('profile').onclick=()=>{
  if(saving||uploading)return;
- let avatar=data.avatar||'',pending=null,thumbnail='',processing=false;
+ let avatar=data.avatar||'',framing=data.portrait||null,sourceFile=null;
+ let pending=null,thumbnail='',processing=false;
  modal('Author profile',
-  '<div class="portraitRow"><span id="portrait" aria-hidden="true"></span><div><button id="choosePhoto" class="border"></button> <button id="clearPhoto" class="textbtn">Remove</button></div></div>'+
+  '<div class="portraitRow"><span id="portrait" aria-hidden="true"></span><div class="portraitActions"><button id="choosePhoto" class="border"></button><button id="adjustPhoto" class="textbtn">Adjust</button><button id="clearPhoto" class="textbtn">Remove</button></div></div>'+
+  '<p id="photoNotice" hidden>Saving publishes the full original file. Check for private details outside the circle and in the file metadata.</p>'+
   '<input type="file" id="photoFile" accept="image/png,image/jpeg,image/gif,image/avif,image/webp" hidden>'+
   '<label><span class="cap">Name or alias</span><input id="author" maxlength="60" value="'+esc(data.author)+'"></label>'+
   '<label><span class="cap">Bio</span><textarea rows="4" id="bio" maxlength="360">'+esc(data.bio)+'</textarea></label>'+
@@ -354,31 +338,38 @@ $('profile').onclick=()=>{
   '<p>'+(local?'Saved to this checkout.':data.github?.enabled?'Saving publishes this profile and photo to GitHub and Pages.':'This profile and photo will be public when publishing is enabled.')+'</p>'+
   '<p id="photoError" role="alert" class="warn"></p>',[['Save profile',()=>{saveProfile();return false}]]);
  const dialog=$('modal'),picker=$('photoFile'),portrait=$('portrait'),name=$('author'),button=$('buttons').firstElementChild;
- const message=$('photoError'),choose=$('choosePhoto'),remove=$('clearPhoto');
+ const message=$('photoError'),choose=$('choosePhoto'),adjust=$('adjustPhoto'),remove=$('clearPhoto');
  function release(){if(thumbnail)URL.revokeObjectURL(thumbnail);thumbnail=''}
  dialog.addEventListener('close',release,{once:true});
  function draw(){
   const url=thumbnail||(avatar&&photo(avatar));
-  choose.textContent=url?'Change photo':'Upload photo';remove.hidden=!url;
+  choose.textContent=url?'Change photo':'Upload photo';remove.hidden=adjust.hidden=!url;
+  $('photoNotice').hidden=!sourceFile;
   if(url){const img=new Image();img.alt='';img.src=url;portrait.replaceChildren(img)}
   else portrait.textContent=name.value.trim().split(/\s+/).slice(0,2).map(s=>s[0]).join('').toUpperCase()||'–'
  }
  function busy(on){
-  processing=on;button.disabled=choose.disabled=remove.disabled=on;
+  processing=on;button.disabled=choose.disabled=adjust.disabled=remove.disabled=on;
  }
  name.oninput=()=>{if(!avatar&&!thumbnail)draw()};
  choose.onclick=()=>{picker.value='';picker.click()};
- remove.onclick=()=>{release();pending=null;avatar='';message.textContent='';draw()};
- picker.onchange=async()=>{
-  const file=picker.files[0];if(!file)return;
+ remove.onclick=()=>{release();pending=null;sourceFile=null;framing=null;avatar='';message.textContent='';draw()};
+ picker.onchange=()=>{if(picker.files[0])adjustPhoto(picker.files[0])};
+ adjust.onclick=()=>adjustPhoto();
+ async function adjustPhoto(file){
   message.textContent='';busy(true);
   try{
-   const blob=await preparePortrait(file);
-   if(!dialog.open||!portrait.isConnected)return;
-   release();pending=blob;thumbnail=URL.createObjectURL(blob);draw()
+   const original=file?'':(framing?.original||avatar);
+   const source=file||sourceFile||await (await api(photo(original))).blob();
+   const result=await framePortrait(source,file?null:framing,portrait);
+   if(!result||!dialog.open||!portrait.isConnected)return;
+   release();
+   if(file)sourceFile=file;
+   framing={original,...result.frame};
+   pending=result.thumbnail;thumbnail=URL.createObjectURL(pending);draw()
   }catch(e){message.textContent=e.message}
   finally{busy(false)}
- };
+ }
  async function saveProfile(){
   if(processing||saving)return;
   const author=name.value.trim(),bio=$('bio').value.trim(),links=$('links').value.split('\n').map(s=>s.trim()).filter(Boolean);
@@ -390,9 +381,13 @@ $('profile').onclick=()=>{
   const keepOpen=e=>e.preventDefault();
   dialog.addEventListener('cancel',keepOpen);$('close').disabled=true;$('msg').inert=true;
   try{
+   if(sourceFile){
+    framing.original=await uploadMedia(sourceFile,sourceFile.type);sourceFile=null
+   }
    if(pending){avatar=await uploadMedia(pending,pending.type);pending=null}
-   const delivery=await mutate({kind:'profile',author,avatar,bio,links});
-   Object.assign(data,{author,avatar,bio,links});
+   const profile={author,avatar,portrait:framing,bio,links};
+   const delivery=await mutate({kind:'profile',...profile});
+   Object.assign(data,profile);
    $('rail').classList.remove('open');
    if(!delivery?.error){
     dialog.close();
@@ -414,8 +409,10 @@ function markdown(p){
 $('md').onclick=()=>download((post.slug||autoSlug(post))+'.md',markdown(post),'text/markdown');
 async function backup(includeDrafts){
  const files={},utf=fflate.strToU8;
- files['content/profile.json']=utf(JSON.stringify({author:data.author,bio:data.bio,links:data.links,avatar:data.avatar||undefined},null,2));
- if(data.avatar)files['content/'+data.avatar]=new Uint8Array(await (await api('/'+data.avatar)).arrayBuffer());
+ files['content/profile.json']=utf(JSON.stringify({author:data.author,bio:data.bio,links:data.links,avatar:data.avatar||undefined,portrait:data.portrait},null,2));
+ for(const name of new Set([data.avatar,data.portrait?.original].filter(Boolean))){
+  files['content/'+name]=new Uint8Array(await (await api('/'+name)).arrayBuffer())
+ }
  const rows=data.entries.filter(p=>includeDrafts||(!p.draft&&p.date<=today()));
  for(const p of rows){
   files[(p.draft?'.private/drafts/':'content/posts/')+p.slug+'.md']=utf(markdown(p));
@@ -476,12 +473,18 @@ $('restore').onchange=async()=>{
   }});
   const entries=Object.keys(zip).filter(k=>/^(content\/posts|\.private\/drafts)\/[a-z0-9-]+\.md$/.test(k)).map(k=>parse(fflate.strFromU8(zip[k])));
   const profile=zip['content/profile.json']?JSON.parse(fflate.strFromU8(zip['content/profile.json'])):null;
-  if(profile?.avatar&&(!/^images\/[a-zA-Z0-9._-]+\.(png|jpe?g|gif|webp|avif)$/i.test(profile.avatar)||!zip['content/'+profile.avatar]))throw Error('Invalid or missing profile photo in backup.');
+  for(const name of [profile?.avatar,profile?.portrait?.original].filter(Boolean)){
+   if(typeof name!=='string'||!/^images\/[a-zA-Z0-9._-]+\.(png|jpe?g|gif|webp|avif)$/i.test(name)||!zip['content/'+name])throw Error('Invalid or missing profile photo in backup.')
+  }
+  if(profile?.portrait!=null){
+   const {original,x,y,zoom}=profile.portrait;
+   if(!profile.avatar||!original||![x,y,zoom].every(Number.isFinite)||x<0||x>1||y<0||y>1||zoom<1||zoom>5)throw Error('Invalid profile photo framing in backup.')
+  }
   const loose=Object.keys(zip).filter(k=>/^\.private\/images\/[a-zA-Z0-9._-]+\.(png|jpe?g|gif|webp|avif|glb|mp4|webm)$/i.test(k)&&!entries.some(p=>p.image===k.slice(9)||p.asset===k.slice(9)||p.body.includes(k.slice(9))));
   if(!entries.length&&!profile&&!loose.length)throw Error('No After Hours posts or profile found.');
   const mediaChoice=loose.length?'<label><input id="restoreMedia" type="checkbox" style="width:auto"> Restore '+loose.length+' unused file'+(loose.length===1?'':'s')+'</label>':'';
   const restoreProfile=profile&&typeof profile.author==='string'&&profile.author.trim();
-  const profileChoice=restoreProfile?'<p><label><input id="restoreProfile" type="checkbox" style="width:auto"> Restore the author profile from this backup</label> A connected profile syncs publicly.</p>':'';
+  const profileChoice=restoreProfile?'<p><label><input id="restoreProfile" type="checkbox" style="width:auto"> Restore the author profile from this backup</label> A connected profile syncs publicly, including the full photo and any embedded metadata.</p>':'';
   const fresh=entries.filter(p=>!data.entries.some(q=>q.slug===p.slug));
   modal('Import as drafts','<p>'+fresh.length+' new drafts. Existing links will be skipped. New entries stay private.</p>'+profileChoice+mediaChoice,[['Import drafts',()=>{
    const withProfile=$('restoreProfile')?.checked;
@@ -504,7 +507,11 @@ $('restore').onchange=async()=>{
      await mutate({kind:'save',post:p})
     }
     if(withMedia)for(const key of loose)await restoreImage(key.slice('.private/'.length));
-    if(withProfile)await mutate({kind:'profile',author:profile.author,bio:profile.bio,links:profile.links||[],avatar:profile.avatar?await restoreImage(profile.avatar):''});
+    if(withProfile){
+     const avatar=profile.avatar?await restoreImage(profile.avatar):'';
+     const portrait=profile.portrait?{...profile.portrait,original:await restoreImage(profile.portrait.original)}:null;
+     await mutate({kind:'profile',author:profile.author,bio:profile.bio,links:profile.links||[],avatar,portrait})
+    }
     await boot();toast('Imported '+fresh.length+' drafts'+(withProfile?' and profile':''))
    })().catch(trouble)
   }],['Cancel',()=>{}]])
@@ -520,6 +527,7 @@ async function browseMedia(cursor='',point=insertionPoint()){
   const item=entries[at],url='/'+item.path;
   const uses=data.entries.filter(p=>p.media?.includes(item.path)).map(p=>p.name);
   if(data.avatar===item.path)uses.unshift('Author profile');
+  if(data.portrait?.original===item.path)uses.unshift('Full profile photo');
   const next=()=>{if(at+1<entries.length){at++;show()}else if(page.next)browseMedia(page.next,point).catch(trouble);else browseMedia('',point).catch(trouble);return false};
   const image=fileType(item.path).startsWith('image/'),model=/\.glb$/i.test(item.path);
   const style='style="width:100%;height:34vh;object-fit:contain"';

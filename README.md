@@ -6,13 +6,26 @@ A personal technical journal and portfolio for **hyvvs**. Projects, Writing, Stu
 
 Open your private Studio bookmark at `/studio/` on the protected Cloudflare Worker. Sign in with the approved Cloudflare account. The application allows one verified email through the Cloudflare identity provider for 24 hours. On a phone, **Posts +** opens the sidebar.
 
-1. Choose **Author profile** and enter the public byline, bio and up to six HTTPS links. Use **Upload photo** to preview a circular portrait. **Change photo** replaces it and **Remove** restores initials. The browser sends a square copy up to 512 pixels wide when you save. The byline and About view share that photo. Readers can select the photo in **About** to see the full saved square. Tap the picture again, choose **Close** or press **Esc** to return to About. The site wordmark remains hyvvs. With automatic publishing enabled, **Save profile** commits the profile and photo even before your first article.
+1. Choose **Author profile** and enter the public byline, bio and up to six HTTPS links. Use **Upload photo** to frame your picture or **Adjust** to change the circle later. **Remove** restores initials. The site wordmark remains hyvvs. With automatic publishing enabled, **Save profile** commits the profile and photo even before your first article.
 2. Choose **+ New**, a collection and a date. Write Markdown. Choose a lead and use **+ Image** to see media between paragraphs as you type. Set the permanent link, image description, margin note and project links before the first save.
 3. **Save draft** keeps the entry in private storage. Save before closing the tab. **Preview** and **Phone width** show the article in the reader.
 4. Choose **Published** and **Publish**. Studio saves to R2, sends published Markdown and referenced media to GitHub and starts the Pages workflow. Check **GitHub status**. A commit means GitHub accepted the files. **Live on Pages** means the deployed revision matches. Reopen the status to refresh or use **Check Pages builds** to inspect the workflow.
 5. **Update live** keeps the saved slug. To withdraw a post choose **Draft → Unpublish**. **Delete post** removes the saved entry. Both remove formerly live writing from the next successful build. Previously public files remain in Git history, caches and any copies already made.
 
 A future date keeps an entry off GitHub until **Sync now** or another publication on or after that UTC date. The daily build only sees files already on GitHub. **Browse examples** opens the separate eleven-entry B2.2 journal at `/?examples=1`, including after real entries exist. The public homepage intentionally stays minimal until there is real writing.
+
+### Framing your profile photo
+
+1. Open **Author profile** and select **Upload photo** or **Change photo**. Choose a JPEG, PNG, WebP, GIF or AVIF file up to 15 MB.
+2. Drag the picture inside the circle and use **Zoom** to frame it from 100% to 500%. For fine adjustments, focus the circle and use the arrow keys. Hold **Shift** to move ten times as far. **Reset** recentres the picture at 100%.
+3. Select **Full photo** to check what readers can open. **Show circle** brings you back to your crop. **Cancel** or **Esc** discards the framing changes.
+4. Choose **Apply framing** to preview the circle in your profile. The file stays in your browser until you select **Save profile**.
+
+**Before you save**, check the whole photo, including the edges. Automatic publishing makes the full original file public, including embedded metadata such as GPS coordinates. Remove any details you want to keep private before uploading. Replacing or removing a photo leaves previous files in Git history.
+
+The byline and **About** use a separate 512 × 512 thumbnail. Readers can select the photo in **About** to see the uncropped picture. Tap it again, choose **Close** or press **Esc** to return.
+
+Use **Adjust** to reframe a saved photo without uploading it again. Studio keeps the framing and original in your backups. The older uploader kept only a square. To recover the rest of an older photo, use **Change photo** and select the original again.
 
 ## Choosing a lead
 

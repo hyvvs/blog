@@ -8,6 +8,7 @@ function previewReader(origin,start){
   sources.get(src).push(set)
  }
  collect(data.avatar,url=>data.avatar=url);
+ collect(data.originalPhoto,url=>data.originalPhoto=url);
  for(const pic of Object.values(data.pics))collect(pic[0],url=>pic[0]=url);
  const p=data.posts[0];
  for(const item of [p.lead,...p.figures])if(item)collect(item.src,url=>item.src=url);

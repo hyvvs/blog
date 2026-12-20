@@ -28,7 +28,7 @@ export function bundle(embedded=false){
  const pairCSS=read('theme/pairs.css');
  files['assets/style.css'].text+='\n'+pairCSS;
  const shell=read('theme/body.html');
- const studio=read('studio/index.html').replace('</style>',()=>pairCSS+'</style>').replace('@@logic@@',()=>read('studio/app.js')).replace('@@zip@@',()=>read('vendor/fflate-index.js'));
+ const studio=read('studio/index.html').replace('</style>',()=>pairCSS+'</style>').replace('@@logic@@',()=>read('studio/portrait.js')+'\n'+read('studio/app.js')).replace('@@zip@@',()=>read('vendor/fflate-index.js'));
  const parser='const parser=(()=>{const module={exports:{}},exports=module.exports;\n'+read('vendor/marked.min.js')+'\n return module.exports;})();';
  return [parser,'const examples='+JSON.stringify(samples)+';', 'const shell='+JSON.stringify(shell)+', studio='+JSON.stringify(studio)+', resources='+JSON.stringify(files)+';','const writerSource='+JSON.stringify(writer)+';','const previewBridge='+JSON.stringify(read('studio/preview.js'))+';',read('studio/figure-size.js'),read('worker/engine.js'),read('worker/preview.js'),read('worker/media.js'),read('worker/github.js'),read('worker/access.js'),read('worker/index.js'), embedded?'export default service;':'export {isMedia,validateMedia,handle,publishTree,githubPublisher,fromFiles,applyAction,transform,rss,page,resources,writePost,parsePost,examples,validateEntry,isPublicImage,postImages,publicImages};'].join('\n')
 }

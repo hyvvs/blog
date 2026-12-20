@@ -1,5 +1,5 @@
 const $=id=>document.getElementById(id), reduce=matchMedia('(prefers-reduced-motion:reduce)');
-const {author,avatar,bio,links,posts,pics,example,editor,base,preview,initial}=JSON.parse(document.getElementById('payload').textContent);
+const {author,avatar,originalPhoto,bio,links,posts,pics,example,editor,base,preview,initial}=JSON.parse(document.getElementById('payload').textContent);
 const labels=['Projects','Writing','Studies','Lab'],num=i=>String(i).padStart(2,'0'),vis={};
 let active='',depth=0,angle=-.48,tilt=.43,mode=2,paused=reduce.matches,time=0,drag=null;
 
@@ -218,7 +218,7 @@ function showImage(src,alt,portrait=false){
 function enlarge(id){if(pics[id])showImage(pics[id][0],pics[id][3])}
 $('profilePhoto').onclick=()=>{
  $('profilePhoto').focus({preventScroll:true});
- showImage(avatar,'Profile photo of '+author,true)
+ showImage(originalPhoto||avatar,'Profile photo of '+author,true)
 };
 $('hit').onclick=()=>depth===2?enlarge(art(current)):go(2,current);
 $('zoom').onclick=()=>enlarge(art(current));

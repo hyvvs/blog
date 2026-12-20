@@ -52,6 +52,7 @@ async function publishTree(files,storage,previous,call,verify){
  // A saved profile can launch an empty journal. A newly connected, untouched library stays read-only.
  const syncProfile=files.profileSaved||live.length||previous['content/profile.json'];
  if(syncProfile&&library.avatar)needed.add(library.avatar);
+ if(syncProfile&&library.portrait)needed.add(library.portrait.original);
  const update=async(path,payload,binary=false)=>{
   const present=remote.get(path),sha=await gitBlobID(payload);
   const known=previous[path]||(path==='content/profile.json'?'6c4ebb8659bd89499a100103b553c2ed0ff7b0a9':undefined);
@@ -75,7 +76,7 @@ async function publishTree(files,storage,previous,call,verify){
   await update(path,new Uint8Array(await new Response(stream).arrayBuffer()),true)
  }
  if(syncProfile){
-  await update('content/profile.json',utf8(JSON.stringify({author:library.author,bio:library.bio,links:library.links,avatar:library.avatar||undefined},null,2)+'\n'));
+  await update('content/profile.json',utf8(JSON.stringify({author:library.author,bio:library.bio,links:library.links,avatar:library.avatar||undefined,portrait:library.portrait},null,2)+'\n'));
   await update('content/.studio-published',utf8('After Hours\n'))
  }
  for(const [path,id] of Object.entries(previous)){

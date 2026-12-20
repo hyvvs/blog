@@ -26,12 +26,12 @@ export function disk(engine,dir=root){
   if(before.revision!==old.revision)throw Error('File changed. Refresh first.');
   const next=engine.applyAction(old,action);
   if(action.kind==='profile'){
-   if(next.avatar){
-    const src=media(next.avatar,false),dest=media(next.avatar,true);
+   for(const name of new Set([next.avatar,next.portrait?.original].filter(Boolean))){
+    const src=media(name,false),dest=media(name,true);
     if(fs.existsSync(src))write(dest,fs.readFileSync(src));
     else if(!fs.existsSync(dest))throw Error('Missing profile photo. Choose it again.');
    }
-   write(path.join(base,'profile.json'),JSON.stringify({author:next.author,bio:next.bio,links:next.links,avatar:next.avatar||undefined},null,2)+'\n');
+   write(path.join(base,'profile.json'),JSON.stringify({author:next.author,bio:next.bio,links:next.links,avatar:next.avatar||undefined,portrait:next.portrait},null,2)+'\n');
   }else{
    const key=action.post?.slug||action.slug;
    if(action.kind==='save'){

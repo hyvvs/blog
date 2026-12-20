@@ -35,6 +35,15 @@ function profilePhoto(value){
  if(typeof value!=='string'||!imagePath.test(value))throw Error('Choose an uploaded profile photo.');
  return value;
 }
+// The avatar is the small square used for stamps. A framed portrait also
+// keeps its full image and normalized crop centre for later adjustments.
+function profileFrame(value,avatar){
+ if(value==null)return;
+ const {original,x,y,zoom}=value;
+ if(!avatar||!profilePhoto(original)||![x,y,zoom].every(Number.isFinite)||
+    x<0||x>1||y<0||y>1||zoom<1||zoom>5)throw Error('Invalid profile photo framing.');
+ return {original,x,y,zoom}
+}
 function profileLinks(list){
  if(list==null)return [];
  if(!Array.isArray(list)||list.length>6)throw Error('Use up to six profile links.');
@@ -98,6 +107,7 @@ function postImages(post){
 function publicImages(library){
  const images=new Set(),today=todayUTC();
  if(library.avatar)images.add(profilePhoto(library.avatar));
+ if(library.portrait)images.add(profileFrame(library.portrait,library.avatar).original);
  for(const post of library.entries){
   if(post.draft||post.date>today)continue;
   for(const name of postImages(post))images.add(name);
@@ -126,7 +136,8 @@ function transform(data,base,opts={}){
    posts.push({name:p.name,slug:p.slug,label:groups[p.g],g:p.g,date:p.date,html,dek,excerpt,note:p.note,id,lead,figures,repo:/^https:\/\//.test(p.repo)?p.repo:'',demo:/^https:\/\//.test(p.demo)?p.demo:'',minutes:Math.max(1,Math.ceil(raw.split(/\s+/).length/220))});
  }
  posts.sort((a,b)=>b.date.localeCompare(a.date)||a.slug.localeCompare(b.slug));
- return {avatar:data.avatar?base+profilePhoto(data.avatar):'',links:profileLinks(data.links),author:data.author||'hyvvs',bio:data.bio||(example?'I build small instruments and draw what I can’t see. These are my projects, reading notes and unfinished experiments.':''),posts,pics,example,editor:!!opts.editor,base};
+ const portrait=profileFrame(data.portrait,data.avatar);
+ return {originalPhoto:portrait?base+portrait.original:'',avatar:data.avatar?base+profilePhoto(data.avatar):'',links:profileLinks(data.links),author:data.author||'hyvvs',bio:data.bio||(example?'I build small instruments and draw what I can’t see. These are my projects, reading notes and unfinished experiments.':''),posts,pics,example,editor:!!opts.editor,base};
 }
 function rss(d,root){
  const e=escapeText;
@@ -141,7 +152,7 @@ function page(d,route,root){
  const pic=tag&&d.pics[tag.id];
  const assets=d.preview?'/assets/':'assets/';
  const head='<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><base href="'+e(d.base)+'"><title>'+e(title)+'</title><meta name="description" content="'+e(tag?.excerpt||d.bio||title)+'"><link rel="canonical" href="'+e(root+route)+'"><meta property="og:title" content="'+e(title)+'"><link rel="alternate" type="application/rss+xml" href="feed.xml"><link rel="stylesheet" href="'+assets+'style.css"><link rel="icon" href="'+assets+'mark.svg">';
- if(!d.posts.length)return head+'<main><header><span class="slash"></span><div class="inline">'+(d.avatar?'<span class="stamp"><img src="'+e(d.avatar)+'" alt=""></span>':'')+'<b>'+e(d.author)+'</b></div></header><h1 id="headline">After Hours</h1><p>'+e(d.bio||'Projects, writing, studies and experiments.')+'</p>'+(d.editor?'<a href="studio/">Open Studio</a>':'')+'</main></html>';
+ if(!d.posts.length)return head+'<main><header><span class="slash"></span><div class="inline">'+(d.avatar?'<a class="stamp" href="'+e(d.originalPhoto||d.avatar)+'" aria-label="View full profile photo"><img src="'+e(d.avatar)+'" alt=""></a>':'')+'<b>'+e(d.author)+'</b></div></header><h1 id="headline">After Hours</h1><p>'+e(d.bio||'Projects, writing, studies and experiments.')+'</p>'+(d.editor?'<a href="studio/">Open Studio</a>':'')+'</main></html>';
  const fallback=tag?'<h1>'+e(tag.name)+'</h1><p>'+e(tag.dek)+'</p>'+(pic?'<img style="max-width:100%" src="'+e(pic[0])+'" alt="'+e(pic[3])+'">':'')+tag.html:d.posts.map(p=>'<p><a href="posts/'+p.slug+'/">'+e(p.name)+'</a></p>').join('');
  const math=d.posts.some(p=>p.html.includes('$$')||p.html.includes('\\('))?'<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.22/dist/katex.min.css"><script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.22/dist/katex.min.js"></script><script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.22/dist/contrib/auto-render.min.js"></script>':'';
  if(d.preview)return previewDocument(d,root,math);

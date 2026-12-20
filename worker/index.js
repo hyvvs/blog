@@ -13,12 +13,15 @@ function validateEntry(p){
  if(p.body.length>750000)throw Error('This post is too large. Upload images separately.');
 }
 function fromFiles(files){
- return {author:files.author,avatar:profilePhoto(files.avatar),links:profileLinks(files.links),bio:files.bio,revision:files.revision,entries:Object.entries(files.posts).map(([name,value])=>parsePost(value,name+'.md')).sort((a,b)=>b.date.localeCompare(a.date))};
+ return {author:files.author,avatar:profilePhoto(files.avatar),portrait:profileFrame(files.portrait,files.avatar),links:profileLinks(files.links),bio:files.bio,revision:files.revision,entries:Object.entries(files.posts).map(([name,value])=>parsePost(value,name+'.md')).sort((a,b)=>b.date.localeCompare(a.date))};
 }
 function applyAction(files,action){
  if(action.revision!==files.revision)throw Error('Your library changed. Back up your draft and reload before saving.');
  if(action.kind==='profile'){
-   if(Object.hasOwn(action,'avatar'))files.avatar=profilePhoto(action.avatar);
+   const avatar=Object.hasOwn(action,'avatar')?profilePhoto(action.avatar):files.avatar;
+   const portrait=Object.hasOwn(action,'portrait')?action.portrait:avatar===files.avatar?files.portrait:undefined;
+   files.portrait=avatar?profileFrame(portrait,avatar):undefined;
+   files.avatar=avatar;
    files.profileSaved=true;
    files.links=profileLinks(action.links);files.author=String(action.author||'').trim().slice(0,60)||'hyvvs';files.bio=String(action.bio||'').trim().slice(0,360);
  }else if(action.kind==='remove'){
@@ -115,7 +118,7 @@ async function handle(request,storage,authorized,local=false,github=null,example
   }
   if(path==='api/preview'){
    const post=await request.json();validateEntry(post);post.draft=false;
-   const d=transform({author:post.author,avatar:post.avatar,links:post.links,bio:post.bio,entries:[post]},'/',{preview:true});d.preview=true;d.initial=post.slug;
+   const d=transform({author:post.author,avatar:post.avatar,portrait:post.portrait,links:post.links,bio:post.bio,entries:[post]},'/',{preview:true});d.preview=true;d.initial=post.slug;
    d.previewID=crypto.randomUUID();
    const preview=result(page(d,'posts/'+post.slug+'/',u.origin+'/'),'text/html; charset=utf-8');
    preview.headers.set('X-Preview-ID',d.previewID);
