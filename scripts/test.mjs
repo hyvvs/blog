@@ -539,14 +539,55 @@ function sampleGLB(override={}){
  b.writeUInt32LE(n,12);b.write('JSON',16);b.write(json,20);b.writeUInt32LE(bytes,20+n);b.write('BIN\0',24+n);
  Buffer.from(mesh.buffer).copy(b,28+n);return b
 }
+test('Steering changes only one activation in the third plane and propagates through the fixed network',()=>{
+ const run=new Function(read('theme/steering.js')+'\nreturn steeringPass')();
+ const {planes:base,centre}=run(0);
+ assert.equal(base.length,7);
+ for(const dose of [-1,0,1]){
+  const {planes}=run(dose);
+  assert.deepEqual(planes.slice(0,2),base.slice(0,2));
+  for(let i=0;i<planes[2].length;i++){
+   assert.equal(planes[2][i].value,base[2][i].value+(i===centre?dose:0))
+  }
+  for(const [i,nodes] of planes.entries()){
+   assert.equal(nodes.length,19*19);
+   if(i<3)continue;
+   const changed=nodes.filter((p,j)=>p.value!==base[i][j].value);
+   assert.equal(changed.length>0,!!dose);
+   for(const p of nodes)assert.equal(p.value,Math.tanh(p.inputs.reduce((sum,e)=>sum+planes[i-1][e.from].value*e.w,0)))
+  }
+  const last=planes[6][centre].value;
+  assert.equal(last.toFixed(3),['-0.845','-0.162','0.876'][dose+1]);
+  assert.equal((last-base[6][centre].value).toFixed(3),['-0.682','0.000','1.038'][dose+1])
+ }
+});
+test('Steering survives Markdown, paired figures, private preview and public rendering without an external viewer',async t=>{
+ const p={...sample,draft:false,image:'',steering:true,body:'![Field](simulation:steering){width=60%} {split=50} ![Other](simulation:wave)'};
+ const raw=lib.writePost(p);
+ assert.match(raw,/interactive: "steering"/);
+ const parsed=lib.parsePost(raw,'a-note.md');
+ assert.equal(parsed.steering,true);
+ assert.deepEqual(writerTools().scan(p.body).map(i=>i.kind),['steering','wave']);
+ assert.equal([...lib.postImages(parsed)].length,0);
+ const d=lib.transform({entries:[parsed]},'/blog/');
+ assert.deepEqual(d.posts[0].figures.map(i=>i.kind),['steering','wave']);
+ assert.equal(d.posts[0].lead.kind,'steering');
+ assert.match(lib.page(d,'posts/a-note/','https://journal.test/blog/'),/assets\/leads\.js/);
+ const {db}=temporary(t),res=await lib.handle(request('api/preview',p),db,true);
+ assert.equal(res.status,200);
+ const preview=await res.text();
+ assert.ok(preview.includes('function steeringView(')&&preview.includes('"kind":"steering"'));
+ assert.throws(()=>lib.validateEntry({...p,wave:true}),/only one lead/);
+ assert.throws(()=>lib.validateEntry({...p,image:'images/photo.jpg'}),/only one lead/)
+});
 test('Lead picker, interactive front matter and lazy viewer assets',async t=>{
  const {db}=temporary(t),get=async path=>await lib.handle(request(path),db,true);
  const studio=await (await get('studio/')).text();
- for(const kind of ['Image','Animation','3D model','Interactive','Standing waves','Torus knot'])assert.ok(studio.includes(kind));
+ for(const kind of ['Image','Animation','3D model','Interactive','Standing waves','Torus knot','Neuron steering'])assert.ok(studio.includes(kind));
  for(const file of ['leads.js','model.js']){
   const r=await get('assets/'+file);assert.equal(r.status,200);new Function(await r.text())
  }
- for(const lead of [{knot:true},{wave:true},{asset:'images/a.glb'},{asset:'images/a.mp4'},{asset:'images/a.webm'}]){
+ for(const lead of [{knot:true},{wave:true},{steering:true},{asset:'images/a.glb'},{asset:'images/a.mp4'},{asset:'images/a.webm'}]){
   const p={...sample,draft:false,image:'',...lead};
   const parsed=lib.parsePost(lib.writePost(p),'a-note.md');
   for(const key of Object.keys(lead))assert.equal(parsed[key],lead[key]);
@@ -554,7 +595,7 @@ test('Lead picker, interactive front matter and lazy viewer assets',async t=>{
   if(lead.wave){assert.equal(data.posts[0].id,'wave');assert.doesNotMatch(html,/assets\/leads\.js/)}
   else{
    assert.match(html,/assets\/leads\.js/);
-   assert.equal(data.posts[0].lead.kind,lead.knot?'knot':lead.asset.endsWith('.glb')?'model':'video');
+   assert.equal(data.posts[0].lead.kind,lead.steering?'steering':lead.knot?'knot':lead.asset.endsWith('.glb')?'model':'video');
    assert.equal(data.posts[0].lead.src,lead.asset?'/blog/'+lead.asset:'')
   }
  }

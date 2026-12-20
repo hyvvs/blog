@@ -47,12 +47,22 @@ Click **+ Lead image** next to the introduction. On a saved post, click its curr
 | Image | JPEG, PNG, WebP or AVIF | The existing image treatment on the index, full colour and enlargement in the article. |
 | Animation | GIF, animated WebP, MP4 or WebM | Animated images play as supplied. Video loops muted and has a Play or Pause button in the article. |
 | 3D model | A single self-contained GLB | The model turns slowly. Drag to rotate, use − or + to zoom, or select Reset to return to the starting view. If the file contains animation clips, the first clip plays. |
-| Interactive | Standing waves or Torus knot | Both use the built-in renderer. Waves offers Change mode. The knot switches between three and five crossings. |
+| Interactive | Standing waves, Torus knot or Neuron steering | Readers can rotate each simulation and explore its controls. |
 
 1. Select the lead. **Interactive** needs no file. For a file, wait for the upload to finish. Studio accepts up to 15 MB per file. Smaller files load faster on phones.
 2. Open **Post link, image description & margin note** and add a short lead description and any credit. Explain what to look for in the introduction. Use **+ Image** in the writing toolbar to add any of the four types inside the article.
-3. Choose **Preview**, then **Phone width**. Open a post to use its controls. The index and collection artwork still open the article. In a model or knot, focus the canvas and use the arrow keys to rotate, + and − to zoom, Space to pause or play and Home to reset. Reduced motion starts videos and simulations paused. GIF and WebP playback is controlled by the browser.
+3. Choose **Preview**, then **Phone width**. Open a post to use its controls. The index and collection artwork still open the article. In a model or simulation, focus the canvas and use the arrow keys to rotate, + and − to zoom, Space to pause or play and Home to reset. Reduced motion starts videos and simulations paused. GIF and WebP playback is controlled by the browser.
 4. Save as a draft or publish as usual. To change a published lead, replace it and choose **Update live**. The article URL stays the same. A file shared by other public posts stays online until the last reference is withdrawn.
+
+### Neuron steering
+
+In **+ Lead image** or **+ Image**, choose **Interactive → Neuron steering**. Drag or use the arrow keys to rotate the seven planes. **Step →** pauses the moving pulse and advances it one plane at a time. Select **Play** to resume. Reduced motion starts the diagram paused.
+
+- **Steer** adds −1, 0 or +1 to one unit on the third plane. Select **0** for the baseline. Amber shows an increase and blue a decrease relative to the baseline.
+- **Output Δ** shows the final change at the ring on the last plane. **Reset** returns to the opening view and +1 edit. Each reader can explore independently.
+- This is a fixed teaching network running in the browser. No model downloads or external inference calls are needed.
+
+For Markdown, set `interactive: steering` for the lead or put `![Neuron steering](simulation:steering)` on its own line inside the article.
 
 ### Preparing your files
 
@@ -118,7 +128,7 @@ Place the cursor between paragraphs and click **+ Image** in the writing toolbar
 | Image | Choose a JPEG, PNG, WebP or AVIF. Choose **Edit** and replace “Describe the image” with a useful description. Readers can enlarge the image. |
 | Animation | Choose a GIF, animated WebP, MP4 or WebM. Video loops muted and has its own Play or Pause control. |
 | 3D model | Choose a self-contained GLB with embedded textures. Drag to turn it and use the zoom or reset buttons. |
-| Interactive | Pick **Standing waves** or **Torus knot**. Each copy has its own view, pause state and mode controls. |
+| Interactive | Pick **Standing waves**, **Torus knot** or **Neuron steering**. Each copy has its own view, pause state and mode controls. |
 
 To use the same upload twice, choose **Markdown & backups → Uploaded media → Insert figure** at the second position. Each copy can be controlled independently.
 
@@ -219,7 +229,7 @@ I repeated the measurement at three distances.
 The instrument stayed in one place while I moved the target.
 ```
 
-The supported front matter is one field per line. Use JSON double quotes for multiline values or punctuation. Optional keys are `summary`, `note`, `image`, `alt`, `credit`, `source`, `repo` and `demo`. Use one lead field per article. Use `image` for still images and animated images, `lead: "images/part.glb"` for a GLB, MP4 or WebM upload, or `interactive: wave` or `interactive: knot` for a simulation. A slug defaults to the filename and stays fixed when the title changes. Use `images/example.jpg` for a media path under content, including inline Markdown images. Inline uploads can use regular Markdown, optional titles or reference definitions. The publisher includes only displayed images, so a Markdown example in a code block does not publish an upload. An absent local image blocks the build and leaves the previous deployment in place. Remote images require HTTPS. Markdown supports code fences, lists, links, tables and quotes. For math use double dollar signs for display equations. Pages with equations load KaTeX from jsDelivr. The site escapes raw HTML.
+The supported front matter is one field per line. Use JSON double quotes for multiline values or punctuation. Optional keys are `summary`, `note`, `image`, `alt`, `credit`, `source`, `repo` and `demo`. Use one lead field per article. Use `image` for still images and animated images, `lead: "images/part.glb"` for a GLB, MP4 or WebM upload, or `interactive: wave`, `interactive: knot` or `interactive: steering` for a simulation. A slug defaults to the filename and stays fixed when the title changes. Use `images/example.jpg` for a media path under content, including inline Markdown images. Inline uploads can use regular Markdown, optional titles or reference definitions. The publisher includes only displayed images, so a Markdown example in a code block does not publish an upload. An absent local image blocks the build and leaves the previous deployment in place. Remote images require HTTPS. Markdown supports code fences, lists, links, tables and quotes. For math use double dollar signs for display equations. Pages with equations load KaTeX from jsDelivr. The site escapes raw HTML.
 
 ### Inline Markdown
 

@@ -69,7 +69,7 @@ function createLead(p,base,reduced,figure=null,state={}){
  let article=false,failed=false,paused=state.paused??reduced.matches,frame=0,mode=state.mode??3,video,canvas,saveView;
  const caption=()=>{
   if(figure)return;
-  const text=credit||(kind==='video'?'Animation':kind==='model'?'3D model':'Torus knot (2, '+mode+')');
+  const text=credit||(kind==='steering'?'Neuron steering · toy network':kind==='video'?'Animation':kind==='model'?'3D model':'Torus knot (2, '+mode+')');
   const el=document.getElementById('credit');el.replaceChildren('Fig. 01  /  ');
   if(source){
    const link=document.createElement('a');link.textContent=text+' ↗';link.href=source;
@@ -102,28 +102,58 @@ function createLead(p,base,reduced,figure=null,state={}){
   pause=button(paused?'Play':'Pause',toggle);
   if(!paused)play()
  }else{
-  const knot=kind==='knot',wave=kind==='wave',yaw=wave?-.48:knot?-.36:0,pitch=wave ? .43 : knot ? .50 : 0;
-  let {angle=yaw,tilt=pitch,zoom=1,time=0,waveMode=2}=state;
-  let drag,paint,previous=0;
-  saveView=()=>Object.assign(state,{angle,tilt,zoom,time,waveMode,mode});
+  const knot=kind==='knot',wave=kind==='wave',steering=kind==='steering';
+  const yaw=steering?-.46:wave?-.48:knot?-.36:0,pitch=steering?-.26:wave ? .43 : knot ? .50 : 0;
+  let {angle=yaw,tilt=pitch,zoom=1,time=steering?3.5:0,waveMode=2,dose=1}=state;
+  let drag,paint,previous=0,edit,visible=true;
+  saveView=()=>Object.assign(state,{angle,tilt,zoom,time,waveMode,mode,dose});
   canvas=document.createElement('canvas');canvas.className='live';
   canvas.setAttribute('aria-label',alt+'. Drag or use arrows to rotate, plus and minus to zoom, Space to pause and Home to reset.');
   layer.append(canvas,ink);
   const draw=()=>paint?.(angle,tilt,zoom,0);
   const limit=t=>Math.max(-1.48,Math.min(1.48,t));
   const scale=f=>{zoom=Math.min(2.2,Math.max(.5,f*zoom));draw()};
-  const reset=()=>{angle=yaw;tilt=pitch;zoom=1;draw()};
+  const reset=()=>{angle=yaw;tilt=pitch;zoom=1;if(steering){time=3.5;edit(1)}draw()};
   const tick=now=>{
    if(signal.aborted||failed)return;
-   if(paint&&!paused&&!drag&&!document.hidden&&now-previous>=32){
+   if(paint&&visible&&!paused&&!drag&&!document.hidden&&now-previous>=32){
     const step=Math.min(60,now-previous)/1000;previous=now;
-    if(wave)time+=step*1.15;else angle+=step*(knot ? .42 : .25);
+    if(steering)time=(time+step*1.45)%8;else if(wave)time+=step*1.15;else angle+=step*(knot ? .42 : .25);
     paint(angle,tilt,zoom,step)
    }
    frame=requestAnimationFrame(tick)
   };
   button('Rotate ↻',()=>{angle+=.44;draw()});
-  if(wave){
+  if(steering){
+   tools.classList.add('steeringControls');
+   const model=steeringView(canvas);
+   // A long article shouldn't keep painting the network above the viewport.
+   const view=new IntersectionObserver(entries=>{visible=entries.at(-1).isIntersecting});
+   view.observe(canvas);
+   signal.addEventListener('abort',()=>view.disconnect(),{once:true});
+   paint=()=>model.paint(angle,tilt,zoom,time);
+   const doses=document.createElement('span'),output=document.createElement('output');
+   doses.className='steer';doses.setAttribute('role','group');doses.setAttribute('aria-label','Layer 3 activation offset');
+   doses.append('Steer');
+   const choices=[-1,0,1].map(value=>{
+    const item=button(['−1','0','+1'][value+1],()=>{edit(value);draw()});
+    item.title=value?'Add '+item.textContent+' to the selected activation':'Unmodified network';
+    doses.append(item);return item
+   });
+   edit=value=>{
+    dose=value;
+    const delta=model.change(dose);
+    output.textContent='Output Δ '+(delta>0?'+':'')+delta.toFixed(3).replace('-','−');
+    choices.forEach((item,i)=>item.setAttribute('aria-pressed',String(i===dose+1)))
+   };
+   edit(dose);
+   doses.append(output);tools.prepend(doses);
+   button('Step →',()=>{
+    if(!paused)toggle();
+    time=time>=6?0:Math.floor(time)+1;draw()
+   });
+   draw()
+  }else if(wave){
    canvas.width=1200;canvas.height=680;
    const ctx=canvas.getContext('2d');
    paint=()=>paintStanding(ctx,angle,tilt,waveMode,time,zoom);

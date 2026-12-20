@@ -13,8 +13,9 @@ export function bundle(embedded=false){
  // Keep Studio tools out of the Pages asset manifest. Both views use the
  // same standing-wave renderer, figure controls and Markdown lexer.
  const waves=read('theme/waves.js');
+ files['assets/leads.js'].text=read('theme/steering.js')+'\n'+files['assets/leads.js'].text;
  files['assets/app.js'].text=waves+'\n'+files['assets/app.js'].text;
- const writer=['vendor/codemirror.js','vendor/marked.min.js','theme/waves.js','theme/leads.js','studio/figure-size.js','studio/figures.js','studio/reorder.js','studio/pairs.js','studio/resize.js','studio/writer.js'].map(read).join('\n;\n');
+ const writer=['vendor/codemirror.js','vendor/marked.min.js','theme/waves.js','theme/steering.js','theme/leads.js','studio/figure-size.js','studio/figures.js','studio/reorder.js','studio/pairs.js','studio/resize.js','studio/writer.js'].map(read).join('\n;\n');
  const samples=JSON.parse(read('examples/posts.json'));
  for(const p of samples){
   const filename=path.join(root,'reference-images',p.slug+'.jpg');
@@ -25,11 +26,11 @@ export function bundle(embedded=false){
    p.image='/samples/'+p.slug+'.jpg';
   }
  }
- const pairCSS=read('theme/pairs.css');
- files['assets/style.css'].text+='\n'+pairCSS;
+ const figureCSS=read('theme/pairs.css')+'\n'+read('theme/steering.css');
+ files['assets/style.css'].text+='\n'+figureCSS;
  const shell=read('theme/body.html');
  const imagePrivacy=read('studio/image-privacy.js')+'\n'+read('studio/avif-privacy.js')+'\n';
- const studio=read('studio/index.html').replace('</style>',()=>pairCSS+'</style>').replace('@@logic@@',()=>imagePrivacy+read('studio/portrait.js')+'\n'+read('studio/app.js')).replace('@@zip@@',()=>read('vendor/fflate-index.js'));
+ const studio=read('studio/index.html').replace('</style>',()=>figureCSS+'</style>').replace('@@logic@@',()=>imagePrivacy+read('studio/portrait.js')+'\n'+read('studio/app.js')).replace('@@zip@@',()=>read('vendor/fflate-index.js'));
  const parser='const parser=(()=>{const module={exports:{}},exports=module.exports;\n'+read('vendor/marked.min.js')+'\n return module.exports;})();';
  return [parser,'const examples='+JSON.stringify(samples)+';', 'const shell='+JSON.stringify(shell)+', studio='+JSON.stringify(studio)+', resources='+JSON.stringify(files)+';','const writerSource='+JSON.stringify(writer)+';','const previewBridge='+JSON.stringify(read('studio/preview.js'))+';',read('studio/figure-size.js'),read('worker/engine.js'),read('worker/preview.js'),read('worker/media.js'),imagePrivacy,read('worker/github.js'),read('worker/access.js'),read('worker/index.js'), embedded?'export default service;':'export {cleanImage,isMedia,validateMedia,handle,publishTree,githubPublisher,fromFiles,applyAction,transform,rss,page,resources,writePost,parsePost,examples,validateEntry,isPublicImage,postImages,publicImages};'].join('\n')
 }

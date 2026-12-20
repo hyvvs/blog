@@ -3,7 +3,7 @@ const leadPath=/^images\/[a-zA-Z0-9_.-]+\.(?:mp4|webm|glb)$/i;
 const isMedia=path=>typeof path==='string'&&(imagePath.test(path)||leadPath.test(path));
 function validateLead(p){
  if(p.asset&&(typeof p.asset!=='string'||!leadPath.test(p.asset)))throw Error('Choose an uploaded GLB, MP4 or WebM file.');
- if([p.image,p.asset,p.wave,p.knot].filter(Boolean).length>1)throw Error('Choose only one lead.');
+ if([p.image,p.asset,p.wave,p.knot,p.steering].filter(Boolean).length>1)throw Error('Choose only one lead.');
 }
 function validateMedia(ext,buffer){
  if(!['glb','mp4','webm'].includes(ext))return;

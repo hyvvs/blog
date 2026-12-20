@@ -117,7 +117,7 @@ function feed(){
  b.children[0].textContent=dateOf(p);b.children[2].textContent=p.name;b.children[3].textContent=p.label;
  const box=b.children[1];
  if(media(p)){const img=new Image();img.loading='lazy';img.src=media(p)[0];img.alt='';box.append(img)}
- else box.textContent=p.lead?.kind==='video'?'▶':p.lead?.kind==='model'?'◇':p.lead?.kind==='knot'?'∮':art(p)==='wave'?'∿':'“ ”';
+ else box.textContent=p.lead?.kind==='video'?'▶':p.lead?.kind==='model'?'◇':p.lead?.kind==='knot'?'∮':p.lead?.kind==='steering'?'Δ':art(p)==='wave'?'∿':'“ ”';
  b.onclick=e=>{if(e.ctrlKey||e.metaKey||e.shiftKey||e.altKey)return;e.preventDefault();go(2,p,imgBox(b))};$('posts').append(b)
  }
 }

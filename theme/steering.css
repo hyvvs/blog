@@ -1,0 +1,14 @@
+/* Neuron steering shares the existing figure toolbar. */
+.steer{display:flex;align-items:center;gap:8px 11px;flex-wrap:wrap;font:13px Mono;color:#bababa}
+:is(#leadControls,.inlineControls) .steer button{min-width:30px;text-align:center;color:#fff;padding:0 0 1px}
+:is(#leadControls,.inlineControls) .steer button[aria-pressed="true"]{color:#000;background:#ededed;border-color:#ededed}
+.steer output{color:#ededed;white-space:nowrap;margin-left:4px}
+@media(max-width:440px){
+ :is(#leadControls,.inlineControls).steeringControls{justify-content:space-between;gap:8px 6px}
+ .steer{flex:1 0 100%;gap:4px 6px}
+ .steer output{margin-left:auto}
+}
+@media(max-width:355px){
+ :is(#leadControls,.inlineControls).steeringControls button,.steer{font-size:12px}
+ .steer{gap:4px}
+}

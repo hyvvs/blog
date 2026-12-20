@@ -17,10 +17,10 @@ function parsePost(raw, filename){
  const slug=m.slug||filename.replace(/\.md$/,'');
  const g=groups.findIndex(k=>k.toLowerCase()===String(m.collection||'Writing').toLowerCase());
  if(!safeSlug.test(slug)||g<0||!/^\d{4}-\d\d-\d\d$/.test(m.date)||!Number.isFinite(Date.parse(m.date)))throw Error('Check slug, collection or date in '+filename);
- return {key:slug,slug,g,name:m.title||'',date:m.date,dek:m.summary||'',note:m.note||'',draft:m.draft==='true',image:m.image||'',asset:m.lead||'',knot:m.interactive==='knot',alt:m.alt||'',credit:m.credit||'',source:m.source||'',wave:m.interactive==='wave',repo:m.repo||'',demo:m.demo||'',body:lines.join('\n').trim(),attachments:{}};
+ return {key:slug,slug,g,name:m.title||'',date:m.date,dek:m.summary||'',note:m.note||'',draft:m.draft==='true',image:m.image||'',asset:m.lead||'',knot:m.interactive==='knot',steering:m.interactive==='steering',alt:m.alt||'',credit:m.credit||'',source:m.source||'',wave:m.interactive==='wave',repo:m.repo||'',demo:m.demo||'',body:lines.join('\n').trim(),attachments:{}};
 }
 function writePost(p){
- const fields={title:p.name,date:p.date,collection:groups[p.g],slug:p.slug,draft:!!p.draft,summary:p.dek,image:p.image,lead:p.asset,alt:p.alt,credit:p.credit,source:p.source,note:p.note,interactive:p.wave?'wave':p.knot?'knot':'',repo:p.repo,demo:p.demo};
+ const fields={title:p.name,date:p.date,collection:groups[p.g],slug:p.slug,draft:!!p.draft,summary:p.dek,image:p.image,lead:p.asset,alt:p.alt,credit:p.credit,source:p.source,note:p.note,interactive:p.wave?'wave':p.knot?'knot':p.steering?'steering':'',repo:p.repo,demo:p.demo};
  return '---\n'+Object.entries(fields).filter(([,v])=>v!==undefined&&v!=='').map(([key,v])=>key+': '+JSON.stringify(v)).join('\n')+'\n---\n\n'+p.body.trim()+'\n';
 }
 const imagePath = /^images\/[a-zA-Z0-9_.-]+\.(?:avif|gif|png|jpe?g|webp)$/i;
@@ -69,11 +69,11 @@ function renderMarkdown(raw,base,images,figures=[]){
    const {href,text}=image;
    const size=width?' style="width:'+width+'%"':'';
    const path=href.startsWith('media:')?href.slice(6):'';
-   const kind=href==='simulation:wave'?'wave':href==='simulation:knot'?'knot':
+   const kind=href==='simulation:wave'?'wave':href==='simulation:knot'?'knot':href==='simulation:steering'?'steering':
      leadPath.test(path)?(/\.glb$/i.test(path)?'model':'video'):'';
    if(kind){
     if(path)images?.add(path);
-    const alt=text||({wave:'Standing waves',knot:'Torus knot',video:'Animation',model:'3D model'})[kind];
+    const alt=text||({wave:'Standing waves',knot:'Torus knot',steering:'Neuron steering',video:'Animation',model:'3D model'})[kind];
     const index=figures.push({kind,src:path?base+path:'',alt})-1;
     return '<figure class="inlineMedia'+(width?' sizedFigure':'')+'" data-figure="'+index+'"><div class="inlineStage"'+size+'></div><figcaption>'+escapeText(alt)+'</figcaption></figure>\n'
    }
@@ -124,7 +124,7 @@ function transform(data,base,opts={}){
    seen.add(p.slug);
    validateLead(p);
    const img=pictureURL(p.image,base);
-   const kind=p.knot?'knot':p.asset?(/\.glb$/i.test(p.asset)?'model':'video'):'';
+   const kind=p.steering?'steering':p.knot?'knot':p.asset?(/\.glb$/i.test(p.asset)?'model':'video'):'';
    const lead=kind?{kind,src:p.asset?base+p.asset:'',alt:p.alt||p.name,credit:p.credit||'',source:/^https:\/\//.test(p.source)?p.source:''}:undefined;
    const id=lead?'lead-'+p.slug:img?'pic-'+p.slug:p.wave?'wave':'none';
    if(img)pics[id]=[img,p.credit||p.alt||'Lead image',/^https:\/\//.test(p.source)?p.source:null,p.alt||p.name];
