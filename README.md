@@ -21,11 +21,22 @@ A future date keeps an entry off GitHub until **Sync now** or another publicatio
 3. Select **Full photo** to check what readers can open. **Show circle** brings you back to your crop. **Cancel** or **Esc** discards the framing changes.
 4. Choose **Apply framing** to preview the circle in your profile. The file stays in your browser until you select **Save profile**.
 
-**Before you save**, check the whole photo, including the edges. Automatic publishing makes the full original file public, including embedded metadata such as GPS coordinates. Remove any details you want to keep private before uploading. Replacing or removing a photo leaves previous files in Git history.
+**Before you save**, check the whole photo, including the edges. Studio automatically removes location and camera tags from new uploads. Readers can still see everything in the picture, including details outside the circle.
 
 The byline and **About** use a separate 512 × 512 thumbnail. Readers can select the photo in **About** to see the uncropped picture. Tap it again, choose **Close** or press **Esc** to return.
 
-Use **Adjust** to reframe a saved photo without uploading it again. Studio keeps the framing and original in your backups. The older uploader kept only a square. To recover the rest of an older photo, use **Change photo** and select the original again.
+Use **Adjust** to reframe a saved photo without uploading it again. Studio keeps the framing and the full, cleaned photo in your backups. The older uploader kept only a square. To recover the rest of an older photo, use **Change photo** and select the original again.
+
+### Image privacy
+
+Studio automatically cleans **new profile photos, lead images, inline images and images imported from ZIP or older editor backups**. This applies to JPEG, PNG, GIF, WebP and AVIF, including animated images. You do not need to turn anything on.
+
+- **What is removed** — Embedded GPS coordinates, camera and lens details, capture dates, author tags, captions and comments stored in EXIF, XMP, IPTC and image text fields. Your article captions and descriptions stay as written.
+- **What stays** — Studio copies the compressed picture and animation frames without resizing or recompressing them. It keeps technical data for orientation, colour profiles, transparency and playback. The circular profile thumbnail is still a separate 512 × 512 copy. Your source file on your device stays untouched.
+- **Where it happens** — Studio cleans the picture in your browser before sending it. The upload service repeats the cleanup before storage. If Studio cannot safely process a file, it stops the upload. For a multi-picture JPEG with an HDR gain map, choose a single-image export.
+- **Older uploads** — Existing library files, including those you reuse or reframe, keep their original data. To replace one, upload the source again, select the new copy wherever it is used, then save the profile or update the article. Earlier files can remain in Git history, caches and old backups.
+
+Check visible details like street signs or reflections yourself. Review videos, 3D files and embedded textures separately. Remote image links and files added directly to GitHub do not go through Studio’s upload service.
 
 ## Choosing a lead
 
@@ -48,7 +59,7 @@ Click **+ Lead image** next to the introduction. On a saved post, click its curr
 - **3D** — Export glTF 2.0 as binary **.glb** with a visible mesh and embedded PNG, JPEG or WebP textures. In Blender, choose **File → Export → glTF 2.0**, choose **glTF Binary (.glb)** and turn off compression. Keep the mesh simple. External files, Draco, Meshopt and KTX2 are unsupported. If the viewer cannot display a model, check that WebGL 2 is available and try an uncompressed export. Use an image or short video when a particular rendering must look identical on every device.
 - **Video** — Use a short seamless loop. An MP4 with H.264 video is a good starting point. Remove audio tracks before uploading if they contain anything private. Muting playback leaves the original file intact. If playback fails, re-export the clip and check both preview widths.
 - **Reuse** — Choose **Markdown & backups → Uploaded media** to download a file, see its uses or reuse it as a lead. Choose **Insert figure** to place any supported upload inside the article. A private ZIP includes hosted uploads, even unused ones. On import, select the unused-files option if you want those too. Models and videos cannot travel inside a Markdown-only download. Use a ZIP to move the files.
-- **Privacy** — Publish only media you can share publicly. Git history retains previous uploads. Inspect the original files for authoring metadata, audio and embedded resources before publishing.
+- **Privacy** — Publish only media you can share publicly. Git history retains previous uploads. Check videos and models for authoring metadata, audio and embedded resources before publishing.
 
 ## Seeing figures while you write
 
@@ -117,7 +128,7 @@ If the cursor is inside another image link, Studio places the new block after th
 
 **Preview** shows the current unsaved article. Check **Phone width** as well as full width. Scroll through long articles to load each figure. **Write** takes you back to the same draft. Wait for the upload to finish before previewing. If a file is missing, check its upload or insert it again from **Uploaded media**. If your sign-in has expired, sign in to Studio in another tab, then retry. Save your changes before refreshing.
 
-Studio sends the preview its fonts, styles, scripts and referenced uploads from the signed-in editor. Previewing a draft does not publish it. The original files stay private until you publish. A file used by more than one live figure remains public until the last reference is removed and the deployment completes. A private backup includes uploaded files. A Markdown download contains their references only.
+Studio sends the preview its fonts, styles, scripts and referenced uploads from the signed-in editor. Previewing a draft does not publish it. New uploads stay private until you publish. A file used by more than one live figure remains public until the last reference is removed and the deployment completes. A private backup includes uploaded files. A Markdown download contains their references only.
 
 ## Connect GitHub once
 

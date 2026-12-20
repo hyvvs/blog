@@ -200,7 +200,7 @@ function file(kind,point){
 }
 function fileType(name){
  const ext=name.split('.').pop().toLowerCase();
- return ({mp4:'video/mp4',webm:'video/webm',glb:'model/gltf-binary',jpg:'image/jpeg'})[ext]||'image/'+ext
+ return ({mp4:'video/mp4',webm:'video/webm',glb:'model/gltf-binary',jpg:'image/jpeg',jpeg:'image/jpeg'})[ext]||'image/'+ext
 }
 $('attach').onclick=()=>chooseLead();
 $('inside').onclick=()=>chooseLead(false,insertionPoint());
@@ -320,6 +320,10 @@ $('view').onclick=()=>preview();$('write').onclick=write;
 $('phone').onclick=()=>{$('phone').textContent=$('preview').classList.toggle('phone')?'Full width':'Phone width'};
 $('showRail').onclick=()=>{write();$('rail').classList.toggle('open')};$('add').onclick=create;
 async function uploadMedia(body,mime){
+ if(mime.startsWith('image/')){
+  if((body.size??body.byteLength)>15000000)throw Error('Choose a file up to 15 MB.');
+  body=cleanImage(mime,body instanceof Blob?await body.arrayBuffer():body)
+ }
  const r=await fetch('/api/upload',{method:'POST',redirect:'error',headers:{...headers,'Content-Type':mime},body});
  if(!r.ok)throw Error(r.status===400?(await r.text()).slice(0,180):'Upload failed. Check your connection and sign-in.');
  return (await r.json()).path
@@ -330,7 +334,7 @@ $('profile').onclick=()=>{
  let pending=null,thumbnail='',processing=false;
  modal('Author profile',
   '<div class="portraitRow"><span id="portrait" aria-hidden="true"></span><div class="portraitActions"><button id="choosePhoto" class="border"></button><button id="adjustPhoto" class="textbtn">Adjust</button><button id="clearPhoto" class="textbtn">Remove</button></div></div>'+
-  '<p id="photoNotice" hidden>Saving publishes the full original file. Check for private details outside the circle and in the file metadata.</p>'+
+  '<p id="photoNotice" hidden>Saving publishes the full photo. Studio removes location and camera tags. Check for private details outside the circle.</p>'+
   '<input type="file" id="photoFile" accept="image/png,image/jpeg,image/gif,image/avif,image/webp" hidden>'+
   '<label><span class="cap">Name or alias</span><input id="author" maxlength="60" value="'+esc(data.author)+'"></label>'+
   '<label><span class="cap">Bio</span><textarea rows="4" id="bio" maxlength="360">'+esc(data.bio)+'</textarea></label>'+
@@ -438,9 +442,7 @@ async function oldImage(value){
  if(!value)return '';
  if(!/^data:image\/(png|jpeg|gif|webp|avif);base64,/i.test(value))throw Error('Use an After Hours backup with embedded images.');
  const file=await (await fetch(value)).blob();
- const resp=await fetch('/api/upload',{method:'POST',headers:{...headers,'Content-Type':file.type},body:file});
- if(!resp.ok)throw Error('Image failed to import.');
- return (await resp.json()).path
+ return uploadMedia(file,file.type)
 }
 $('restore').accept='.md,.zip,.json';
 $('restore').onchange=async()=>{
@@ -484,7 +486,7 @@ $('restore').onchange=async()=>{
   if(!entries.length&&!profile&&!loose.length)throw Error('No After Hours posts or profile found.');
   const mediaChoice=loose.length?'<label><input id="restoreMedia" type="checkbox" style="width:auto"> Restore '+loose.length+' unused file'+(loose.length===1?'':'s')+'</label>':'';
   const restoreProfile=profile&&typeof profile.author==='string'&&profile.author.trim();
-  const profileChoice=restoreProfile?'<p><label><input id="restoreProfile" type="checkbox" style="width:auto"> Restore the author profile from this backup</label> A connected profile syncs publicly, including the full photo and any embedded metadata.</p>':'';
+  const profileChoice=restoreProfile?'<p><label><input id="restoreProfile" type="checkbox" style="width:auto"> Restore the author profile from this backup</label> A connected profile syncs publicly, including the full photo. Studio removes location and camera tags from imported images.</p>':'';
   const fresh=entries.filter(p=>!data.entries.some(q=>q.slug===p.slug));
   modal('Import as drafts','<p>'+fresh.length+' new drafts. Existing links will be skipped. New entries stay private.</p>'+profileChoice+mediaChoice,[['Import drafts',()=>{
    const withProfile=$('restoreProfile')?.checked;

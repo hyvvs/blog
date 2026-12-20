@@ -23,7 +23,7 @@ async function framePortrait(file,initial,owner){
    '<div id="frameStage"><canvas id="frameCircle" tabindex="0" role="img" aria-label="Profile circle. Drag or use arrow keys to position the photo." width="512" height="512"></canvas></div>'+
    '<div class="h"><span id="frameHint">Drag or use arrow keys to move</span><button id="fullFrame">Full photo ↗</button></div>'+
    '<div id="zoomRow"><label class="cap" for="frameZoom">Zoom</label><input id="frameZoom" type="range" min="100" max="500" step="1"><output for="frameZoom" id="frameValue"></output></div>'+
-   '<p>The circle is your thumbnail. Readers can open the entire original file, including any embedded metadata.</p>'+
+   '<p>Readers can open the full photo. Studio removes location and camera tags from new uploads.</p>'+
    '<div class="actions"><button id="applyFrame" class="light">Apply framing</button><button id="resetFrame" class="border">Reset</button></div>';
   document.body.append(editor);
   const canvas=$('frameCircle'),zoom=$('frameZoom'),toggle=$('fullFrame'),reset=$('resetFrame');

@@ -6,6 +6,98 @@ import {engine,root,read,bundle} from './bundle.mjs';
 import {disk} from './disk.mjs';
 const lib=await engine();
 const sample={g:0,name:'A field note',date:'2025-02-10',slug:'a-note',body:'I tested a lens.\n\n## Testing\n\n| Test | Time |\n| -- | -- |\n| A | 20 |\n\n```js\nlet a=3\n```',draft:true,note:'Repeat twice.',image:'images/test.png'};
+// Tiny synthetic 3 x 2 fixtures, no personal data. Compare encoded payloads
+// independently of the cleaner, including orientation and animation controls.
+const privacyFixtures={
+ "jpeg": "/9j/2wBDAAYEBQYFBAYGBQYHBwYIChAKCgkJChQODwwQFxQYGBcUFhYaHSUfGhsjHBYWICwgIyYnKSopGR8tMC0oMCUoKSj/2wBDAQcHBwoIChMKChMoGhYaKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCj/wAARCAACAAMDASIAAhEBAxEB/8QAFQABAQAAAAAAAAAAAAAAAAAAAAb/xAAUEAEAAAAAAAAAAAAAAAAAAAAA/8QAFAEBAAAAAAAAAAAAAAAAAAAAAf/EABQRAQAAAAAAAAAAAAAAAAAAAAD/2gAMAwEAAhEDEQA/AIIAh//Z",
+ "webp": "UklGRkoAAABXRUJQVlA4WAoAAAAQAAAAAgAAAQAAQUxQSAcAAAAAf39/gIB/AFZQOCAcAAAAUAEAnQEqAwACAAFAJiWkAAQzgAD+7z0ulmAAAA==",
+ "gif": "R0lGODlhAwACAIAAAExpcaOlpyH5BAUAAAAALAAAAAADAAIAAAIDhBNQADs=",
+ "avif": "AAAAHGZ0eXBhdmlmAAAAAG1pZjFhdmlmbWlhZgAAAXBtZXRhAAAAAAAAACFoZGxyAAAAAAAAAABwaWN0AAAAAAAAAAAAAAAAAAAAADRpbG9jAAAAAERAAAIAAQAAAAABlAABAAAAAAAAAB8AAgAAAAABswABAAAAAAAAABEAAAA4aWluZgAAAAAAAgAAABVpbmZlAgAAAAABAABhdjAxAAAAABVpbmZlAgAAAAACAABhdjAxAAAAAA5waXRtAAAAAAABAAAAr2lwcnAAAACKaXBjbwAAAAxhdjFDgSACAAAAABRpc3BlAAAAAAAAAAMAAAACAAAAEHBpeGkAAAAAAwgICAAAAAxhdjFDgQAcAAAAAA5waXhpAAAAAAEIAAAAOGF1eEMAAAAAdXJuOm1wZWc6bXBlZ0I6Y2ljcDpzeXN0ZW1zOmF1eGlsaWFyeTphbHBoYQAAAAAdaXBtYQAAAAAAAAACAAEDgQIDAAIEhAIFhgAAABppcmVmAAAAAAAAAA5hdXhsAAIAAQABAAAAOG1kYXQSAAoIOAQrSAhoNIAyERlCYwTAADQAAJBAyRxgjotoEgAKBRgEKwqAMgYYAAABQA8=",
+ "png": "iVBORw0KGgoAAAANSUhEUgAAAAMAAAACCAYAAACddGYaAAAACXBIWXMAAAPoAAAD6AG1e1JrAAAAHElEQVQImWNYsmxF/ZIly+pBNMPipcsbQBjEAQC/WQ6f5bkWTgAAAABJRU5ErkJggg=="
+};
+const fixture=ext=>Buffer.from(privacyFixtures[ext],'base64');
+const privateTag=Buffer.from('GPS PRIVATE_CAMERA');
+const imageBytes=(...parts)=>Buffer.concat(parts.map(p=>typeof p==='string'?Buffer.from(p,'latin1'):Buffer.from(p)));
+function pngLabel(png){
+ const text=Buffer.from('Author\0PRIVATE_CAMERA');
+ const chunk=imageBytes('tEXt',text);
+ let crc=-1;
+ for(const byte of chunk){
+  crc^=byte;for(let i=0;i<8;i++)crc=(crc>>>1)^((crc&1)?0xedb88320:0)
+ }
+ const checksum=Buffer.alloc(4);checksum.writeUInt32BE((~crc)>>>0);
+ return imageBytes(png.subarray(0,33),[0,0,0,text.length],chunk,checksum,png.subarray(33))
+}
+function withoutDensity(png){
+ const start=png.indexOf('pHYs')-4;
+ return imageBytes(png.subarray(0,start),png.subarray(start+21))
+}
+test('Image privacy removes camera tags, text and trailing data without recompressing pixels',()=>{
+ const clean=(ext,bytes)=>Buffer.from(lib.cleanImage('image/'+ext,bytes));
+ const png=fixture('png'),jpeg=fixture('jpeg'),gif=fixture('gif'),webp=fixture('webp'),avif=fixture('avif');
+ const jpgTag=marker=>imageBytes([255,marker,0,privateTag.length+2],privateTag);
+ const comment=imageBytes([33,254,privateTag.length],privateTag,[0]);
+ const loop=imageBytes([33,255,11],'NETSCAPE2.0',[3,1,3,0,0]);
+ const gifWithLoop=imageBytes(gif.subarray(0,19),loop,gif.subarray(19));
+ const riff=imageBytes(webp,'XMP ',[privateTag.length,0,0,0],privateTag);
+ riff.writeUInt32LE(riff.length-8,4);riff[20]|=4;
+ const avifTagged=imageBytes(avif,[0,0,0,8+privateTag.length],'uuid',privateTag);
+ for(const [type,tagged,expected] of [
+  ['png',pngLabel(png),withoutDensity(png)],
+  ['jpeg',imageBytes(jpeg.subarray(0,2),jpgTag(225),jpgTag(237),jpeg.subarray(2,-2),jpgTag(254),jpeg.subarray(-2)),jpeg],
+  ['gif',imageBytes(gifWithLoop.subarray(0,19),comment,gifWithLoop.subarray(19)),gifWithLoop],
+  ['webp',riff,webp],
+  ['avif',avifTagged,imageBytes(avif,[0,0,0,8+privateTag.length],'free',Buffer.alloc(privateTag.length))]
+ ]){
+  const output=clean(type,tagged);
+  assert.deepEqual(output,expected,type);
+  assert.deepEqual(clean(type,output),output);
+  assert.ok(!output.includes(privateTag));
+  if(type!=='avif')assert.deepEqual(clean(type,imageBytes(tagged,privateTag)),output)
+ }
+});
+test('Only a minimal rotation survives a JPEG EXIF block, in either byte order',()=>{
+ const jpeg=fixture('jpeg');
+ for(const le of [true,false]){
+  const tiff=Buffer.alloc(26);
+  const put=(n,p,size=2)=>le?tiff.writeUIntLE(n,p,size):tiff.writeUIntBE(n,p,size);
+  put(le?0x4949:0x4d4d,0);put(42,2);put(8,4,4);put(1,8);put(274,10);put(3,12);put(1,14,4);put(6,18);
+  const meta=imageBytes('Exif\0\0',tiff,privateTag);
+  const tagged=imageBytes(jpeg.subarray(0,2),[255,225,0,meta.length+2],meta,jpeg.subarray(2));
+  const result=Buffer.from(lib.cleanImage('image/jpeg',tagged));
+  assert.equal(result.length,jpeg.length+36);assert.equal(result.readUInt16BE(30),6);
+  assert.ok(!result.includes(privateTag));assert.deepEqual(result.subarray(38),jpeg.subarray(2));
+  assert.deepEqual(Buffer.from(lib.cleanImage('image/jpeg',result)),result)
+ }
+});
+test('AVIF discards the EXIF item and GPS payload while keeping colour and alpha at their existing offsets',()=>{
+ // Two AV1 items and an EXIF item sharing one mdat. The EXIF item has
+ // synthetic GPS coordinates and no connection to a real photograph.
+ const input=Buffer.from('AAAAHGZ0eXBhdmlmAAAAAG1pZjFhdmlmbWlhZgAAAaVtZXRhAAAAAAAAACFoZGxyAAAAAAAAAABwaWN0AAAAAAAAAAAAAAAAAAAAAEZpbG9jAAAAAERAAAMAAQAAAAACVwABAAAAAAAAAB8AAgAAAAACdgABAAAAAAAAABEAAwAAAAAAAAABAAAByQAAAI4AAABNaWluZgAAAAAAAwAAABVpbmZlAgAAAAABAABhdjAxAAAAABVpbmZlAgAAAAACAABhdjAxAAAAABVpbmZlAgAAAQADAABFeGlmAAAAAA5waXRtAAAAAAABAAAAr2lwcnAAAACKaXBjbwAAAAxhdjFDgSACAAAAABRpc3BlAAAAAAAAAAMAAAACAAAAEHBpeGkAAAAAAwgICAAAAAxhdjFDgQAcAAAAAA5waXhpAAAAAAEIAAAAOGF1eEMAAAAAdXJuOm1wZWc6bXBlZ0I6Y2ljcDpzeXN0ZW1zOmF1eGlsaWFyeTphbHBoYQAAAAAdaXBtYQAAAAAAAAACAAEDgQIDAAIEhAIFhgAAAChpcmVmAAAAAAAAAA5hdXhsAAIAAQABAAAADmNkc2MAAwABAAEAAADGbWRhdAAAAAZFeGlmAABNTQAqAAAACAADAQ8AAgAAAA8AAAAyAhMAAwAAAAEAAQAAiCUABAAAAAEAAABCAAAAAFBSSVZBVEVfQ0FNRVJBAAAAAwAAAAEAAAAEAgMAAAABAAIAAAACTgAAAAACAAUAAAADAAAAbAAAAAAAAAAhAAAAAQAAAA4AAAABAAAAGAAAAAESAAoIOAQrSAhoNIAyERlCYwTAADQAAJBAyRxgjotoEgAKBRgEKwqAMgYYAAABQA8=','base64');
+ const output=Buffer.from(lib.cleanImage('image/avif',input));
+ const start=input.indexOf('mdat')+4,end=start+142;
+ assert.ok(start>4&&input.includes('PRIVATE_CAMERA'));
+ assert.ok(!output.includes('Exif')&&!output.includes('cdsc'));
+ assert.deepEqual(output.subarray(start,end),Buffer.alloc(142));
+ assert.deepEqual(output.subarray(end),input.subarray(end));
+ assert.deepEqual(Buffer.from(lib.cleanImage('image/avif',output)),output)
+});
+test('Multi-picture JPEGs are stopped before dropping auxiliary rendering data',()=>{
+ const jpeg=fixture('jpeg');
+ const mpf=imageBytes(jpeg.subarray(0,2),[255,226,0,6],'MPF\0',jpeg.subarray(2));
+ assert.throws(()=>lib.cleanImage('image/jpeg',mpf),/multi-picture JPEG/)
+});
+test('Image uploads reject mismatches and truncated containers before storage',async t=>{
+ const {db}=temporary(t);let writes=0;
+ const upload=(format,body)=>lib.handle(new Request('https://journal.test/api/upload',{method:'POST',headers:{Origin:'https://journal.test','X-After-Hours':'studio','Content-Type':'image/'+format},body}),{...db,put:()=>{writes++}},true);
+ for(const ext of Object.keys(privacyFixtures)){
+  const input=fixture(ext);
+  for(const bad of [input.subarray(0,-1),Buffer.from('unreadable'),fixture(ext==='png'?'gif':'png')]){
+   assert.equal((await upload(ext,bad)).status,400,ext)
+  }
+ }
+ assert.equal(writes,0)
+});
 function temporary(t){
  const dir=fs.mkdtempSync(path.join(root,'.private-test-'));
  fs.mkdirSync(dir+'/content');fs.writeFileSync(dir+'/content/profile.json','{"author":"Test","bio":""}');
@@ -325,8 +417,8 @@ test('Private GitHub App registration, scoped tokens, automatic saves, outage an
   assert.equal(result.status,200);
   return (await result.json()).path
  };
- const cover=Buffer.from([137,80,78,71,0,255]),inline=Buffer.from([137,80,78,71,255,1]);
- const lead=await upload(cover),figure=await upload(inline),unused=await upload(Buffer.from('private'));
+ const cover=fixture('png'),inline=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAMAAAACCAYAAACddGYaAAAACXBIWXMAAAPoAAAD6AG1e1JrAAAAG0lEQVQImWOIjgxviI6ObADRDDFREfUgDOIAAHejCUvUMjvRAAAAAElFTkSuQmCC','base64');
+ const lead=await upload(pngLabel(cover)),figure=await upload(pngLabel(inline)),unused=await upload(cover);
  const illustrated={...live,image:lead,body:'![Plot][ref]\n\n[ref]: '+figure+' "Plot"'};
  assert.equal((await save(illustrated,live.slug)).changed,true);
  assert.equal(git.updates.length,4);
@@ -345,8 +437,8 @@ test('Private GitHub App registration, scoped tokens, automatic saves, outage an
  build();
  const site=path.join(dir,'_site');
  assert.equal(JSON.parse(fs.readFileSync(path.join(site,'deployment.json'),'utf8')).commit,'a'.repeat(40));
- assert.deepEqual(fs.readFileSync(path.join(site,lead)),cover);
- assert.deepEqual(fs.readFileSync(path.join(site,figure)),inline);
+ assert.deepEqual(fs.readFileSync(path.join(site,lead)),withoutDensity(cover));
+ assert.deepEqual(fs.readFileSync(path.join(site,figure)),withoutDensity(inline));
  const html=fs.readFileSync(path.join(site,'posts/a-note/index.html'),'utf8');
  for(const name of [lead,figure])assert.ok(html.includes('/blog/'+name));
  assert.doesNotMatch(html,/Browse examples|last-visible-edge|Connect GitHub/);

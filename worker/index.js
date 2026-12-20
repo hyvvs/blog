@@ -99,9 +99,13 @@ async function handle(request,storage,authorized,local=false,github=null,example
   if(path==='api/upload'){
    const ext={'video/mp4':'mp4','video/webm':'webm','model/gltf-binary':'glb','image/jpeg':'jpg','image/png':'png','image/gif':'gif','image/avif':'avif','image/webp':'webp'}[request.headers.get('Content-Type')];
    if(typeof ext!=='string')return result('Unsupported media','text/plain',400);
-   const buf=await request.arrayBuffer();
+   let buf=await request.arrayBuffer();
    if(buf.byteLength>15000000)return result('Maximum image size is 15 MB.','text/plain',400);
-   try{validateMedia(ext,buf)}catch(e){return result(e.message,'text/plain',400)}
+   try{
+    const type=request.headers.get('Content-Type');
+    if(type.startsWith('image/'))buf=cleanImage(type,buf).buffer;
+    else validateMedia(ext,buf)
+   }catch(e){return result(e.message,'text/plain',400)}
    const name='images/'+crypto.randomUUID()+'.'+ext;
    await storage.put(name,buf);return dataResponse({path:name})
   }
