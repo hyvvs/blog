@@ -85,7 +85,7 @@ function resize(){
 function thumb(){
  const el=$('attach');el.replaceChildren();
  if(post.image){const im=new Image();im.src=photo(post.image);im.alt='Lead image';el.append(im)}
- else if(post.asset&&/\.viz\.json$/i.test(post.asset))el.textContent='Custom HTML';
+ else if(post.asset&&/\.viz\.json$/i.test(post.asset))el.textContent='Interactive';
  else if(post.asset&&!/\.glb$/i.test(post.asset)){
   const v=document.createElement('video');v.src=photo(post.asset);v.preload='metadata';v.muted=true;v.playsInline=true;el.append(v)
  }else el.textContent=post.asset?'3D model':post.experiment?experimentName(post.experiment):post.steering?'Neuron steering':post.knot?'Torus knot':post.wave?'Standing waves':'+ Lead media';
@@ -382,7 +382,11 @@ async function backup(includeDrafts){
    if(!files[key]){const r=await api('/'+name);files[key]=new Uint8Array(await r.arrayBuffer())}
   }
  }
- if(includeDrafts)await archiveMedia(files);
+ if(includeDrafts){
+  const catalog=await readCatalog();
+  files['.private/interactives.json']=utf(JSON.stringify(catalog.items));
+  await archiveMedia(files)
+ }
  download((includeDrafts?'private-backup-':'published-')+today()+'.zip',fflate.zipSync(files,{level:1}),'application/zip')
 }
 function parse(raw){
@@ -441,13 +445,15 @@ $('restore').onchange=async()=>{
   }
   const loose=Object.keys(zip).filter(k=>/^\.private\/images\/[a-zA-Z0-9._-]+\.(png|jpe?g|gif|webp|avif|glb|mp4|webm|viz\.json)$/i.test(k)&&!entries.some(p=>p.image===k.slice(9)||p.asset===k.slice(9)||p.body.includes(k.slice(9))));
   if(!entries.length&&!profile&&!loose.length)throw Error('No After Hours posts or profile found.');
+  const catalog=zip['.private/interactives.json']?JSON.parse(fflate.strFromU8(zip['.private/interactives.json'])):null;
+  const catalogChoice=catalog?'<label><input id="restoreLibrary" type="checkbox" checked style="width:auto"> Restore Interactive names, folders and favourites. Existing labels stay unchanged.</label>':'';
   const mediaChoice=loose.length?'<label><input id="restoreMedia" type="checkbox" style="width:auto"> Restore '+loose.length+' unused file'+(loose.length===1?'':'s')+'</label>':'';
   const restoreProfile=profile&&typeof profile.author==='string'&&profile.author.trim();
   const profileChoice=restoreProfile?'<p><label><input id="restoreProfile" type="checkbox" style="width:auto"> Restore the author profile from this backup</label> A connected profile syncs publicly, including the full photo. Studio removes location and camera tags from imported images.</p>':'';
   const fresh=entries.filter(p=>!data.entries.some(q=>q.slug===p.slug));
-  modal('Import as drafts','<p>'+fresh.length+' new drafts. Existing links will be skipped. New entries stay private.</p>'+profileChoice+mediaChoice,[['Import drafts',()=>{
+  modal('Import as drafts','<p>'+fresh.length+' new drafts. Existing links will be skipped. New entries stay private.</p>'+profileChoice+mediaChoice+catalogChoice,[['Import drafts',()=>{
    const withProfile=$('restoreProfile')?.checked;
-   const withMedia=$('restoreMedia')?.checked;
+   const withMedia=$('restoreMedia')?.checked,withCatalog=$('restoreLibrary')?.checked;
    (async()=>{
     const uploaded=new Map();
     const restoreImage=async name=>{
@@ -466,6 +472,7 @@ $('restore').onchange=async()=>{
      await mutate({kind:'save',post:p})
     }
     if(withMedia)for(const key of loose)await restoreImage(key.slice('.private/'.length));
+    if(withCatalog)await restoreCatalog(catalog,uploaded);
     if(withProfile){
      const avatar=profile.avatar?await restoreImage(profile.avatar):'';
      const portrait=profile.portrait?{...profile.portrait,original:await restoreImage(profile.portrait.original)}:null;

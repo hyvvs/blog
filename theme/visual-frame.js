@@ -15,7 +15,7 @@ function visualFrame(item,title){
  frame.srcdoc=head('about:')+'<style>body{margin:0;background:#000}iframe{display:block;width:100%;height:100vh;border:0}</style>'+inner.outerHTML;
  return frame
 }
-function mountVisual(layer,src,title,signal){
+function mountVisual(layer,src,title,signal,showScene){
  const note=document.createElement('small');
  note.textContent='Loading interactive…';layer.prepend(note);
  let open=false,visual,frame;
@@ -27,7 +27,10 @@ function mountVisual(layer,src,title,signal){
  async function load(){
   const response=await fetch(src,{signal,redirect:'error'});
   if(!response.ok)throw Error();
-  visual=visualFile(await response.arrayBuffer());reset()
+  const item=visualFile(await response.arrayBuffer());
+  if(signal.aborted)return;
+  if(item.scene){showScene(item);return}
+  visual=item;reset()
  }
  load().catch(()=>{note.textContent='Interactive unavailable. Check the file or reload.'});
  signal.addEventListener('abort',()=>{frame?.remove();visual=null},{once:true});

@@ -23,7 +23,18 @@ export function disk(engine,dir=root){
  };
  const recovery=path.join(priv,'recovery');
  const copyFile=id=>path.join(recovery,id+'.json');
- return {read,
+ const catalogPath=path.join(priv,'interactives.json');
+ const catalog=()=>{
+  if(!fs.existsSync(catalogPath))return {revision:'new',items:{}};
+  const text=fs.readFileSync(catalogPath,'utf8');
+  return {revision:createHash('sha256').update(text).digest('hex'),items:JSON.parse(text)}
+ };
+ return {read,catalog,
+ saveCatalog(revision,items){
+  if(catalog().revision!==revision)return;
+  write(catalogPath,JSON.stringify(items));
+  return catalog().revision
+ },
  media(cursor){
   const files=new Map();
   for(const folder of [priv,base]){

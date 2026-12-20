@@ -55,10 +55,10 @@ function loadViewer(base){
  });
  return modelScript
 }
-function createLead(p,base,reduced,figure=null,state={}){
+function createLead(p,base,reduced,figure=null,state={},host=null){
  const {kind,src,alt,credit,source}=p.lead;
- const layer=document.createElement('div'),tools=document.createElement('div'),ink=document.createElement('div');
- layer.className='layer rich';ink.className='ink';
+ const layer=host?.layer||document.createElement('div'),tools=host?.tools||document.createElement('div'),ink=document.createElement('div');
+ if(!host)layer.className='layer rich';ink.className='ink';
  if(figure)tools.className='inlineControls';else tools.id='leadControls';
  const controller=new AbortController(),{signal}=controller;
  const button=(label,click,title)=>{
@@ -66,10 +66,13 @@ function createLead(p,base,reduced,figure=null,state={}){
   if(title)node.setAttribute('aria-label',title);
   tools.append(node);return node
  };
- let article=false,failed=false,paused=state.paused??reduced.matches,frame=0,mode=state.mode??3,video,canvas,saveView;
+ const cfg=host?.values;
+ const layers=cfg?.layers??7,initialMode=cfg?.world?['Earth','Moon','Mars'].indexOf(cfg.world):cfg?.rho?['28','20','36'].indexOf(cfg.rho):Number(cfg?.mode??3);
+ const initialTime=layers/2;
+ let article=false,failed=false,paused=state.paused??(reduced.matches||!!cfg?.paused),frame=0,mode=state.mode??initialMode,video,canvas,saveView;
  const caption=()=>{
   if(figure)return;
-  const text=credit||experimentName(kind)||(kind==='steering'?'Neuron steering · toy network':kind==='html'?alt||'Custom interactive':kind==='video'?'Animation':kind==='model'?'3D model':'Torus knot (2, '+mode+')');
+  const text=credit||experimentName(kind)||(kind==='steering'?'Neuron steering · toy network':kind==='wave'?'Standing waves':kind==='html'?alt||'Custom interactive':kind==='video'?'Animation':kind==='model'?'3D model':'Torus knot (2, '+mode+')');
   const el=document.getElementById('credit');el.replaceChildren('Fig. 01  /  ');
   if(source){
    const link=document.createElement('a');link.textContent=text+' ↗';link.href=source;
@@ -89,9 +92,13 @@ function createLead(p,base,reduced,figure=null,state={}){
   pause.textContent=paused?'Play':'Pause'
  };
  const play=()=>video.play().catch(()=>{if(!signal.aborted){paused=true;pause.textContent='Play'}});
- let pause,custom;
+ let pause,custom,sceneView;
  if(kind==='html'){
-  layer.append(ink);custom=mountVisual(layer,src,alt,signal);
+  layer.append(ink);custom=mountVisual(layer,src,alt,signal,item=>{
+   layer.replaceChildren();tools.replaceChildren();
+   sceneView=createLead({lead:{...p.lead,kind:item.scene}},base,reduced,figure,state,{layer,tools,values:item.values});
+   sceneView.display(article)
+  });
   button('Restart',custom.reset)
  }else if(kind.startsWith('graph:')){
   canvas=document.createElement('canvas');canvas.className='live curve';layer.append(canvas,ink);
@@ -111,8 +118,8 @@ function createLead(p,base,reduced,figure=null,state={}){
   const knot=kind==='knot',wave=kind==='wave',steering=kind==='steering';
   const experiment=kind==='pendulum'||kind==='lorenz';
   const yaw=steering?-.46:wave?-.48:knot?-.36:0,pitch=steering?-.26:wave ? .43 : knot ? .50 : 0;
-  let {angle=yaw,tilt=pitch,zoom=1,time=steering?3.5:0,waveMode=2,dose=1}=state;
-  let drag,paint,previous=0,edit,visible=true;
+  let {angle=yaw,tilt=pitch,zoom=cfg?.zoom??1,time=steering?initialTime:0,waveMode=Number(cfg?.waveMode??2),dose=Number(cfg?.dose??1)}=state;
+  let drag,knotModel,paint,previous=0,edit,visible=true;
   saveView=()=>Object.assign(state,{angle,tilt,zoom,time,waveMode,mode,dose});
   canvas=document.createElement('canvas');canvas.className='live';
   canvas.setAttribute('aria-label',alt+'. Drag or use arrows to rotate, plus and minus to zoom, Space to pause and Home to reset.');
@@ -120,12 +127,14 @@ function createLead(p,base,reduced,figure=null,state={}){
   const draw=()=>paint?.(angle,tilt,zoom,0);
   const limit=t=>Math.max(-1.48,Math.min(1.48,t));
   const scale=f=>{zoom=Math.min(2.2,Math.max(.5,f*zoom));draw()};
-  const reset=()=>{angle=yaw;tilt=pitch;zoom=1;if(steering){time=3.5;edit(1)}if(experiment){time=0;edit(0)}draw()};
+  const reset=()=>{angle=yaw;tilt=pitch;zoom=cfg?.zoom??1;if(steering){time=initialTime;edit(Number(cfg?.dose??1))}if(experiment){time=0;edit(cfg?initialMode:0)}
+   if(cfg&&wave){waveMode=Number(cfg.waveMode);time=0}
+   if(cfg&&knot&&mode!==initialMode){mode=knotModel.change();caption()}draw()};
   const tick=now=>{
    if(signal.aborted||failed)return;
    if(paint&&visible&&!paused&&!drag&&!document.hidden&&now-previous>=32){
-    const step=Math.min(60,now-previous)/1000;previous=now;
-    if(experiment)time+=step;else if(steering)time=(time+step*1.45)%8;else if(wave)time+=step*1.15;else angle+=step*(knot ? .42 : .25);
+    const step=Math.min(60,now-previous)/1000*(cfg?.speed??1);previous=now;
+    if(experiment)time+=step;else if(steering)time=(time+step*1.45)%(layers+1);else if(wave)time+=step*1.15;else angle+=step*(knot ? .42 : .25);
     paint(angle,tilt,zoom,step)
    }
    frame=requestAnimationFrame(tick)
@@ -141,10 +150,10 @@ function createLead(p,base,reduced,figure=null,state={}){
    const selector=button('',()=>{edit((mode+1)%3);time=0;draw()});
    selector.title=kind==='pendulum'?'Change gravity':'Change ρ';
    edit=index=>{mode=index;selector.textContent=scene.change(index)};
-   edit(state.mode??0);paint=()=>scene.paint(angle,tilt,zoom,time);draw()
+   edit(state.mode??(cfg?initialMode:0));paint=()=>scene.paint(angle,tilt,zoom,time);draw()
   }else if(steering){
    tools.classList.add('steeringControls');
-   const model=steeringView(canvas);
+   const model=steeringView(canvas,cfg);
    paint=()=>model.paint(angle,tilt,zoom,time);
    const doses=document.createElement('span'),output=document.createElement('output');
    doses.className='steer';doses.setAttribute('role','group');doses.setAttribute('aria-label','Layer 3 activation offset');
@@ -164,7 +173,7 @@ function createLead(p,base,reduced,figure=null,state={}){
    doses.append(output);tools.prepend(doses);
    button('Step →',()=>{
     if(!paused)toggle();
-    time=time>=6?0:Math.floor(time)+1;draw()
+    time=time>=layers-1?0:Math.floor(time)+1;draw()
    });
    draw()
   }else if(wave){
@@ -174,7 +183,7 @@ function createLead(p,base,reduced,figure=null,state={}){
    button('Change mode',()=>{waveMode=waveMode===2?3:2;draw()});
    draw()
   }else if(knot){
-   const model=torusKnot(canvas);paint=model.paint;
+   const model=torusKnot(canvas);knotModel=model;paint=model.paint;
    if(mode===5)model.change();
    button('Change knot',()=>{mode=model.change();caption();draw()});
    draw()
@@ -215,18 +224,19 @@ function createLead(p,base,reduced,figure=null,state={}){
   };
   frame=requestAnimationFrame(tick)
  }
- function motion(e){if(e.matches&&!paused)toggle()}
+ function motion(e){if(pause&&e.matches&&!paused)toggle()}
  reduced.addEventListener?.('change',motion,{signal});
  return {
   layer,
   display(open){
-   article=open;custom?.display(open);
+   article=open;if(sceneView)return sceneView.display(open);custom?.display(open);
    if(canvas)canvas.tabIndex=open?0:-1;
    tools.hidden=!open||failed;
    if(open){(figure||document.getElementById('plate')).append(tools);caption()}
   },
   dispose(){
-   state.paused=paused;saveView?.();
+   if(sceneView){controller.abort();sceneView.dispose();return}
+   if(!custom)state.paused=paused;saveView?.();
    if(video){state.seconds=video.currentTime;video.onloadedmetadata=null}
    tools.remove();cancelAnimationFrame(frame);controller.abort();
    if(video){video.onerror=null;video.pause();video.removeAttribute('src');video.load()}

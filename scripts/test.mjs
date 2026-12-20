@@ -942,3 +942,55 @@ test('Withdrawing a custom lead retains shared inline data until its last refere
  const b=await save([two],a.owned);assert.ok(git.remote.has('content/'+asset));
  await save([{...two,draft:true}],b.owned);assert.ok(!git.remote.has('content/'+asset))
 });
+
+test('The personal interactive library requires the owner and detects stale writes separately from drafts',async t=>{
+ const {db,dir}=temporary(t),url='api/interactives',rev=db.read().revision;
+ const row={name:'Hidden title',favorite:true,description:'Personal notes',folder:'Lab',previous:false};
+ const body={items:{'simulation:wave':row},revision:'new'};
+ const send=(b,owner=true)=>lib.handle(request(url,b),db,owner);
+ assert.equal((await send(null,false)).status,403);
+ assert.equal((await send(body,false)).status,403);
+ assert.equal((await lib.handle(new Request('https://journal.test/'+url,{method:'POST'}),db,true)).status,403);
+ assert.equal((await send(body)).status,200);
+ assert.equal((await send(body)).status,409);
+ const catalog=await (await send()).json();
+ assert.deepEqual(catalog.items,body.items);
+ assert.equal(db.read().revision,rev);
+ assert.deepEqual(disk(lib,dir).catalog(),catalog);
+ assert.deepEqual(fs.readdirSync(dir+'/content'),['profile.json']);
+ assert.equal((await send({...catalog,items:{'../note':row}})).status,400);
+ assert.equal((await send({...catalog,items:{'simulation:wave':{...row,favorite:'yes'}}})).status,400);
+ const reader=await lib.handle(request(''),db,false);
+ assert.doesNotMatch(await reader.text(),/Personal notes|Hidden title/)
+});
+test('Stored scene copies accept only the native controls with valid starting values',async t=>{
+ const {db}=temporary(t);
+ const {starterFile}=new Function(read('theme/visual.js')+'\n'+read('studio/interactives.js')+'\nreturn {starterFile}')();
+ for(const kind of ['wave','knot','steering','pendulum','lorenz']){
+  const file=starterFile(kind);
+  const a=await (await uploadVisual(db,JSON.stringify(file))).json();
+  file.values.speed=1.5;
+  const b=await (await uploadVisual(db,JSON.stringify(file))).json();
+  assert.ok(a.path&&b.path&&a.path!==b.path);
+  assert.equal(JSON.parse(db.get(a.path)).values.speed,1)
+ }
+ const scene=starterFile('steering');
+ for(const patch of [{side:8},{layers:22},{warm:'red'},{paused:'yes'},{mode:3},{speed:0},{dose:'3'}]){
+  assert.equal((await uploadVisual(db,JSON.stringify({...scene,values:{...scene.values,...patch}}))).status,400)
+ }
+ for(const patch of [{scene:'video'},{html:'<html></html>'},{values:null}])
+  assert.equal((await uploadVisual(db,JSON.stringify({...scene,...patch}))).status,400)
+});
+test('Opt-in HTML controls edit only their JSON data, preserve ordinary files and reject ambiguous input',()=>{
+ const parse=new Function(read('theme/visual.js')+'\n'+read('studio/interactives.js')+'\nreturn htmlSettings')();
+ const wrap=s=>'<script id="after-hours-settings" type="application/json">'+JSON.stringify(s)+'</script>';
+ const speed={label:'Run',type:'range',min:0,max:10,step:1,value:3};
+ const block=wrap({speed}),view=parse('<html>'+block+'<script>run()</script></html>');
+ assert.equal(parse('<html>no controls</html>'),null);
+ view.fields.speed.value=5;
+ assert.equal(view.render(),'<html>'+wrap({speed:{...speed,value:5}})+'<script>run()</script></html>');
+ assert.throws(()=>parse(block+block));
+ for(const field of [{...speed,step:0},{...speed,value:2.5},{...speed,type:'code'},
+  {type:'select',options:['on'],value:'off',label:'Mode'},{label:'Flag',value:'1',type:'toggle'}])
+  assert.throws(()=>parse(wrap({speed:field})))
+});

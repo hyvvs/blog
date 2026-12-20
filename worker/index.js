@@ -36,6 +36,21 @@ function applyAction(files,action){
  files.revision=crypto.randomUUID();
  return files;
 }
+// Library notes are owner-only. Keep a separate revision so organising a
+// collection never touches a draft, starts a sync or changes an article.
+function checkCatalog(items){
+ const bad=()=>{throw Error('Invalid interactive library. Check the names and descriptions.')};
+ if(!items||typeof items!=='object'||Array.isArray(items)||JSON.stringify(items).length>2000000)bad();
+ for(const [path,row] of Object.entries(items)){
+  if(!/^(?:simulation:(?:wave|knot|steering|pendulum|lorenz)|images\/[a-zA-Z0-9_.-]+\.viz\.json)$/.test(path)||
+    !row||Object.keys(row).length!==5||typeof row.favorite!=='boolean'||typeof row.previous!=='boolean')bad();
+  for(const [k,max] of [['name',90],['description',240],['folder',48]]){
+   if(typeof row[k]!=='string'||row[k].length>max||/[\x00-\x1f]/.test(row[k]))bad()
+  }
+  if(!row.name.trim()||path.startsWith('simulation:')&&row.previous)bad()
+ }
+ return items
+}
 function storeFor(bucket){
  return {
   async read(){
@@ -51,6 +66,15 @@ function storeFor(bucket){
    return update.revision;
   },
   put:(name,buf)=>bucket.put('journal/'+name,buf),
+  async catalog(){
+   const obj=await bucket.get('private/interactives.json');
+   return obj?{revision:obj.etag,items:await obj.json()}:{revision:'new',items:{}}
+  },
+  async saveCatalog(revision,items){
+   const onlyIf=revision==='new'?{etagDoesNotMatch:'*'}:{etagMatches:revision};
+   const saved=await bucket.put('private/interactives.json',JSON.stringify(items),{onlyIf});
+   return saved?.etag
+  },
   async recoveries(){
    const items=[];let cursor;
    do{
@@ -96,6 +120,7 @@ async function handle(request,storage,authorized,local=false,github=null,example
   if(path==='studio')return Response.redirect(u.origin+'/studio/',302);
   if(path==='studio/')return result(studio,'text/html; charset=utf-8');
   if(path==='studio/writer.js')return result(writerSource,fileType(path));
+  if(path==='api/interactives'&&storage.catalog&&request.method==='GET')return dataResponse(await storage.catalog());
   if(path==='api/media'&&storage.media&&request.method==='GET'){
    const page=await storage.media(u.searchParams.get('cursor')||undefined);
    return dataResponse(page)
@@ -110,6 +135,14 @@ async function handle(request,storage,authorized,local=false,github=null,example
    return dataResponse({...library,examples,local,site:storage.site,github:github?await github.status():null});
   }
   if(request.method!=='POST'||request.headers.get('Origin')!==u.origin||request.headers.get('X-After-Hours')!=='studio')return result('Not allowed','text/plain',403);
+  if(path==='api/interactives'&&storage.saveCatalog){
+   const {revision,items}=await request.json();
+   if(typeof revision!=='string'||!/^(?:new|[a-f0-9]{32,64})$/i.test(revision))return result('Invalid revision.','text/plain',400);
+   try{checkCatalog(items)}catch(error){return result(error.message,'text/plain',400)}
+   const next=await storage.saveCatalog(revision,items);
+   if(!next)return result('Library changed in another tab. Reopen Interactive and try again.','text/plain',409);
+   return dataResponse({revision:next})
+  }
   if(path==='api/recovery'&&storage.recoveries){
    const {op,id,post,revision}=await request.json();
    if(op==='list')return dataResponse((await storage.recoveries()).sort((a,b)=>b.time-a.time));

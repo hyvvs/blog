@@ -88,10 +88,9 @@ Click **+ Lead media** next to the introduction. On a saved post, click its curr
 | Image | JPEG, PNG, WebP or AVIF | The existing image treatment on the index, full colour and enlargement in the article. |
 | Animation | GIF, animated WebP, MP4 or WebM | Animated images play as supplied. Video loops muted and has a Play or Pause button in the article. |
 | 3D model | A single self-contained GLB | The model turns slowly. Drag to rotate, use − or + to zoom, or select Reset to return to the starting view. If the file contains animation clips, the first clip plays. |
-| Interactive simulation | Standing waves, Torus knot, Neuron steering, Pendulum or Lorenz attractor | Each figure has its own controls. |
+| Interactive | Pick a saved experiment, try a starter scene or upload HTML. | Readers can explore the figure using its own controls. |
 | Function graph | An equation such as `a*sin(x)` | An adjustable plot with a slider and point inspector. |
-| Custom interactive | A single offline HTML file | Run a custom experiment inside an isolated frame. |
-| Media library | Select an existing upload | Reuse a file in a new location. |
+| Media library | Select a saved image, video or model | Reuse a file in a new location. |
 
 1. Select the lead, try its preview and confirm. Built-in simulations and graphs need no file. Studio accepts packaged HTML up to 5 MB and other files up to 15 MB. Smaller files load faster on phones.
 2. Open **Post link, image description & margin note** and add a short lead description and any credit. Explain what to look for in the introduction. Use **+ Media** in the writing toolbar to add media inside the article.
@@ -116,7 +115,7 @@ Try pairing `a*sin(x)` with `sin(a*x)`. Adjust each slider independently to comp
 
 ### Neuron steering
 
-In **+ Lead media** or **+ Media**, choose **Interactive simulation → Neuron steering**. Drag or use the arrow keys to rotate the seven planes. **Step →** pauses the moving pulse and advances it one plane at a time. Select **Play** to resume. Reduced motion starts the diagram paused.
+In **+ Lead media** or **+ Media**, choose **Interactive → Neuron steering**. Drag or use the arrow keys to rotate the seven planes. **Step →** pauses the moving pulse and advances it one plane at a time. Select **Play** to resume. Reduced motion starts the diagram paused.
 
 - **Steer** adds −1, 0 or +1 to one unit on the third plane. Select **0** for the baseline. Amber shows an increase and blue a decrease relative to the baseline.
 - **Output Δ** shows the final change at the ring on the last plane. **Reset** returns to the opening view and +1 edit. Each reader can explore independently.
@@ -131,24 +130,56 @@ For Markdown, set `interactive: steering` for the lead or put `![Neuron steering
 - **Reuse** — Choose **Markdown & backups → Uploaded media** to download a file, see its uses or reuse it as a lead. Choose **Insert figure** to place any supported upload inside the article. A private ZIP includes hosted uploads, even unused ones. On import, select the unused-files option if you want those too. Models and videos cannot travel inside a Markdown-only download. Use a ZIP to move the files.
 - **Privacy** — Publish only media you can share publicly. Git history retains previous uploads. Check videos and models for authoring metadata, audio and embedded resources before publishing.
 
-## Custom interactive HTML
+## Interactive library
 
-A custom interactive is a small webpage that runs inside a figure. Use it for an experiment that needs its own controls, drawing or logic. For an equation with one slider, use **Function graph** directly.
+Choose **+ Lead media → Interactive** for a cover or **+ Media → Interactive** for a figure in the article. The small **+** between paragraphs opens the same picker. Select an item to see a live preview. Your HTML files and the five starter scenes appear together. **Function graph** is still a shortcut for equations.
+
+### Try it without writing any code
+
+For a quick test, select **Neuron steering**, change **Layers** and use **Reset settings**. Try this before importing your first file.
+
+**Starting settings** control what readers see when the figure loads. Dragging inside the preview lets you test the reader’s controls. **Reset settings** restores the starting values of the version you opened. Choose **Use as lead** or **Insert figure** to place it, or **Save to library** to keep it for later. Changes to articles go live only when you publish.
+
+All five scenes let you set the speed, starting zoom and whether they start paused. Reduced motion also starts them paused. Change wave mode, knot winding, planet or the Lorenz parameter ρ for each corresponding scene. In **Neuron steering**, choose 4–10 layers, an odd grid size from 7–23 neurons per side, the initial layer 3 offset and the two colours. Each layer has the selected number of rows and columns. The original study opens with seven layers of 19 × 19. This is a toy network for explaining an idea.
+
+### Find and organise your work
+
+- Click the star beside an item to favourite it. Use the **All** menu to filter by favourites, folder or earlier versions. Search by name, description, file or the title of a post using that upload.
+- Open **Library details** below the preview. Rename the item, describe it and type a folder name or choose one you have used before. Click **Save to library**. These labels are private. Set a public description separately using **Edit** or **Edit lead**.
+- **Duplicate** in the library saves a separate copy. **Edit → Duplicate** inside the article adds another instance of the same file. Each instance has its own controls. Use the **Move** handle to rearrange it.
+- To change just one figure, open **Edit → Settings** or **Edit lead → Settings**. Change the starting values and confirm with **Replace figure** or **Apply to lead**. Studio keeps the other copies intact. A changed setup is saved separately and you can name it under **Library details**.
+
+## Custom interactive HTML
 
 ### Make your first interactive
 
-1. Choose **+ New**, add a title and a couple of paragraphs, and keep **Draft** selected.
-2. Choose **+ Lead media** for the opening figure, or tap the **+** in a gap between paragraphs. **+ Media** in the toolbar also works at your cursor.
-3. Choose **Custom interactive → Copy ChatGPT prompt**. Paste it into ChatGPT, replace the three bracketed phrases with your topic, what to show and what readers should be able to change, then download the single HTML file.
-4. Choose **Choose HTML file**. Try the controls in the preview. **Choose another** replaces your selection. Closing this preview discards the selection without uploading it.
-5. Choose **Use as lead** or **Insert figure** to upload privately. Use **Edit lead** or **Edit** for a reader-friendly description. Save the draft, then check **Preview** at full and phone widths.
-6. When ready, choose **Published → Publish**. The public page includes the file and its source. Use **Restart** below the figure to reload just that instance.
+1. Start a draft. Pick **Interactive → ChatGPT prompt** in the lead or inline picker. Click **Copy ChatGPT prompt**. Replace the three bracketed phrases with the topic, what to show and what the reader can change.
+2. Ask ChatGPT for one downloadable HTML file. The prompt asks it to include editable starting settings. The finished figure runs independently of ChatGPT.
+3. Choose **Interactive → Upload HTML → Choose HTML file**. Test the figure and the starting settings. Use **Choose another** if it needs work. Closing the preview before saving or inserting leaves that file on your computer.
+4. Insert the figure, give it a description and save the draft. Check **Preview** at full and phone widths. When you are ready, choose **Published → Publish**.
 
 ### Reuse and revise
 
-Choose **Media library** in either picker. Search by article, format such as HTML, or the name of the uploaded visualization. Select an item to try it, download the original or place it. A lead and multiple inline copies can share a file. Each copy has independent controls.
+Choose **Interactive** and select a saved upload. **Download HTML** retrieves that version’s standalone file. To revise its behaviour, give the file to ChatGPT, describe the change, then use **Replace HTML → Choose HTML file → Save replacement**. The updated file becomes the library choice for future use. The prior version is under **Earlier versions**. Published figures keep their existing files. To switch an existing figure to the new one, use **Edit → Replace → Interactive**, choose the revision and publish the article again.
 
-To change the behavior, ask ChatGPT for a revised HTML file. Select **Edit → Replace → Custom interactive**, preview the replacement and confirm. The inline figure keeps its place and width. Other occurrences keep their previous file. Use **Edit → Duplicate** to make a new copy below a figure or its paired row. **Edit lead → Duplicate in article** places a copy at your writing cursor.
+### How Studio finds settings
+
+Ordinary offline HTML still works. Controls appear in Studio when the file includes an optional settings block and uses those values. If the file has no settings, ask ChatGPT to add them with the copied prompt. Supported controls include sliders, colours, on/off switches and lists of choices.
+
+For a hand-written file, put one block like this before the drawing script. Use 1–12 named fields with a label and an initial value. Give each range a positive step and each dropdown a list of strings.
+
+```html
+<script id="after-hours-settings" type="application/json">
+{
+  "speed": {"type":"range","label":"Speed","min":0.25,"max":3,"step":0.25,"value":1},
+  "ink": {"type":"color","label":"Colour","value":"#e2e8eb"},
+  "grid": {"type":"toggle","label":"Grid","value":true},
+  "shape": {"type":"select","label":"Shape","options":["Line","Dots"],"value":"Line"}
+}
+</script>
+```
+
+Read the data with `const settings = JSON.parse(document.getElementById('after-hours-settings').textContent)`. Use values such as `settings.speed.value` when you draw the figure and when the reader resets it. Studio changes the values in the saved copy. File authors control how the drawing responds.
 
 ### File checklist
 
@@ -156,7 +187,7 @@ To change the behavior, ask ChatGPT for a revised HTML file. Select **Edit → R
 - The display is an isolated frame. Use a self-contained file without CDNs, external images, requests, imports, frames, forms, storage or sign-in. A file that depends on a remote library may appear blank. Ask the creator to embed it or use plain JavaScript. No file checker can tell you whether code is trustworthy.
 - The figure has a landscape frame. Start at full width and check the smallest screen you expect. Use a single row for detailed controls. Readers’ changes are temporary. Figures can restart after scrolling far away or reopening an article. Include a short written explanation for print and readers who cannot run the figure.
 - Check the filename, source and all embedded data before publishing. Anyone can read a published visualization’s code. Leave out personal data, credentials and API keys. The image metadata cleaner does not process files embedded in HTML.
-- Studio stores the source inside a data file ending in `.viz.json`. Use a ZIP backup to carry the data with the Markdown. **Media library → Download** retrieves the HTML for editing. A shared upload stays public until its last live reference is withdrawn and Pages finishes deploying. Earlier versions remain in Git history.
+- Studio stores the source inside a data file ending in `.viz.json`. Use a ZIP backup to carry the data with the Markdown. **Interactive → Download HTML** retrieves the HTML for editing. A shared upload stays public until its last live reference is withdrawn and Pages finishes deploying. Earlier versions remain in Git history.
 
 ## Seeing figures while you write
 
@@ -217,12 +248,11 @@ Place the cursor between paragraphs and click **+ Media** in the writing toolbar
 | Image | Choose a JPEG, PNG, WebP or AVIF. Choose **Edit** and replace “Describe the image” with a useful description. Readers can enlarge the image. |
 | Animation | Choose a GIF, animated WebP, MP4 or WebM. Video loops muted and has its own Play or Pause control. |
 | 3D model | Choose a self-contained GLB with embedded textures. Drag to turn it and use the zoom or reset buttons. |
-| Interactive simulation | Choose one of five built-in simulations. Try the controls and choose **Insert figure**. |
+| Interactive | Choose a scene or your own HTML, adjust its starting settings and choose **Insert figure**. |
 | Function graph | Enter an equation, check the live graph and choose **Insert graph**. |
-| Custom interactive | Select a self-contained HTML file, try it and choose **Insert figure**. |
-| Media library | Reuse a file without uploading it again. |
+| Media library | Reuse an image, video or model. |
 
-To reuse an upload, choose **+ Media → Media library**, select the file and choose **Insert figure**. Each copy can be controlled independently.
+To reuse an interactive, open **Interactive**. For an image, video or model, choose **+ Media → Media library**, select the file and choose **Insert figure**. Each copy can be controlled independently.
 
 If the cursor is inside another image link, Studio places the new block after that link. If an earlier insertion split an image description, choose **Preview → Repair and preview** when offered. Check both figures in **Write**, then choose **Save draft**. You can also choose **Preview as written** to leave the text alone.
 
@@ -243,6 +273,8 @@ If GitHub is unavailable, the private save survives. Use **Retry sync**. If the 
 **Pause** stops automatic pushes. **Disconnect** deletes the stored encrypted App key. Revoke the installation and key in GitHub as well when retiring access. Published content remains online.
 
 ## Backup, restore and recovery
+
+- **Private backup** also includes Interactive names, descriptions, folders, favourites and version labels. Leave **Restore Interactive names, folders and favourites** selected on import. Select **Restore unused files** when offered to bring back library files that no article uses. Imported files receive fresh paths. Existing labels stay unchanged. These labels never enter the Published ZIP.
 
 - Save pending edits. **Markdown & backups → Uploaded media** lets you review, download and reuse uploads. **Private backup** contains saved posts, drafts, the profile, the profile photo, linked uploads and unused hosted uploads. Keep the ZIP encrypted outside this public repository. Remote HTTPS images are links. **Published ZIP** contains only the profile, due published posts and the local files they display.
 - **Import Markdown, ZIP or editor JSON** accepts a single Markdown file, a Studio ZIP or an earlier editor backup. ZIP imports skip existing slugs. Review the count and choose whether to include the profile and unused uploads. Profile changes can sync immediately. Entries arrive as drafts. Check the images and links before republishing. Import into a paused or clean Studio during disaster recovery. Compare existing GitHub content before resuming.

@@ -39,3 +39,29 @@
  .writeMedia figcaption{flex-wrap:wrap;gap:4px 10px}
  .writeMedia figcaption button.moveFigure{min-height:36px}
 }
+
+/* Interactive library, using the existing Studio dialog and type scales. */
+#modal h2{min-width:0;overflow-wrap:anywhere}
+#modal #close{flex-shrink:0}
+.vizBar,.vizRow{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.vizBar{margin:15px 0;flex-wrap:wrap;font-size:14px}
+.vizBar button{padding:9px 12px}
+.vizBar #vizReset{font:12px Mono;color:#ccc;padding:6px 0}
+#findViz{flex:1 1 45%}
+#vizFilter{width:37%;text-overflow:ellipsis}
+#vizList{max-height:46svh;overflow:auto;scrollbar-width:thin}
+.vizRow{border-top:1px solid var(--hair);gap:0}
+.vizOpen{padding:12px 6px;min-width:0;flex:1;overflow-wrap:anywhere;letter-spacing:-.02em;font-size:18px}
+.vizOpen small{display:block;color:#a6a8ad;font:12px/1.35 Mono;text-transform:none;letter-spacing:0;margin-top:4px}
+.vizStar{font:21px/1 sans-serif;align-self:stretch;width:44px;text-align:center;color:#aaa}
+.vizStar[aria-pressed=true]{color:#fff}
+#vizFields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 22px}
+#vizFields label{margin:0;display:flex;flex-direction:column;justify-content:space-between;gap:3px;min-width:0;font-size:14px;overflow-wrap:anywhere}
+#vizFields output{float:right;padding-left:4px;font:13px Mono;color:#ccc}
+#vizFields :is(input,select){padding:3px 0;min-height:32px;accent-color:#eee;cursor:pointer;margin:0}
+#vizFields :is([type=color],[type=range]){border:0}
+#vizFields [type=checkbox],#vizFav{width:18px;accent-color:#eee}
+#vizDetails{font-size:14px;padding-block:12px}
+#vizDetails summary{cursor:pointer}
+#vizDetails label{margin:10px 0}
+@media(max-width:480px){.vizBar{gap:6px}.vizBar button{padding:9px;font-size:13px}.vizOpen{font-size:16px}.vizOpen small{font-size:11px}#vizFields{gap:10px 12px}}

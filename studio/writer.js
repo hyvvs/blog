@@ -38,6 +38,14 @@ function createWriter(parent,source,toggle,changed){
     const raw=draft();if(!raw)return false;
     if(raw!==item.raw)replace(item.from,item.to,raw,false)
    }],
+   ...(interactivePath(item.src||'simulation:'+item.kind)?[['Settings',()=>{
+    if(!size.reportValidity())return false;
+    const caption=input.value.trim(),width=size.value?size.valueAsNumber:null;
+    openInteractives({item,commit(path){
+     if(view.state.doc!==snapshot)throw Error('The article changed. Choose the figure again.');
+     replace(item.from,item.to,mediaMarkup(path,caption,width))
+    }},(item.src||'simulation:'+item.kind).replace(/^\//,''));return false
+   }]]:[]),
    ['Replace',()=>{
     const caption=input.value.trim(),width=size.value?size.valueAsNumber:null;
     if(!size.reportValidity())return false;

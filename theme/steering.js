@@ -1,11 +1,11 @@
-// A deliberately small, fixed, sparse network for the article. Its weights
+// A deliberately small, sparse network for the article. Its weights
 // and input are identical across runs. Only the centre of plane 3 is edited.
-function steeringPass(dose){
- const side=19,centre=(side*side-1)/2;
+function steeringPass(dose,{layers=7,side=19}={}){
+ const mid=(side-1)/2,centre=(side*side-1)/2;
  const links=[[0,0,.84],[2,1,.48],[-2,-1,.38],[1,-2,-.44],[-1,2,-.33]];
  const index=(x,y)=>y*side+x;
  const planes=[];
- for(let layer=0;layer<7;layer++){
+ for(let layer=0;layer<layers;layer++){
   const nodes=[];
   for(let y=0;y<side;y++)for(let x=0;x<side;x++){
    const inputs=[];
@@ -24,23 +24,25 @@ function steeringPass(dose){
     value=Math.tanh(sum)
    }
    if(layer===2&&nodes.length===centre)value+=dose;
-   nodes.push({x:(layer-3)*188,y:(y-9)*19,z:(x-9)*19,inputs,value})
+   nodes.push({x:(layer-(layers-1)/2)*188,y:(y-mid)*19,z:(x-mid)*19,inputs,value})
   }
   planes.push(nodes)
  }
  return {planes,centre}
 }
 
-function steeringView(canvas){
- const {planes:base,centre}=steeringPass(0);
+function steeringView(canvas,options={}){
+ const layers=options.layers??7;
+ const rgb=hex=>hex.slice(1).match(/../g).map(s=>parseInt(s,16)).join(',');
+ const {planes:base,centre}=steeringPass(0,options);
  const ctx=canvas.getContext('2d');
  canvas.width=1440;canvas.height=816;
- const warm='255,159,74',cool='84,199,255',white='201,218,229';
+ const warm=rgb(options.warm||'#ff9f4a'),cool=rgb(options.cool||'#54c7ff'),white='201,218,229';
  const colour=x=>x>0?warm:x<0?cool:white;
  let planes,edges,points,camera;
  function change(dose){
   camera=null;
-  planes=steeringPass(dose).planes;edges=[];points=[];
+  planes=steeringPass(dose,options).planes;edges=[];points=[];
   for(const [layer,nodes] of planes.entries()){
    for(const [id,p] of nodes.entries()){
     p.layer=layer;p.id=id;p.diff=p.value-base[layer][id].value;
@@ -93,7 +95,7 @@ function steeringView(canvas){
   ctx.fillStyle='#000';ctx.fillRect(0,0,1440,816);
   // One pulse is a forward pass. Faint residual colour preserves its full
   // path between pulses and when reduced motion starts the scene paused.
-  const cursor=time%8;
+  const cursor=time%(layers+1);
   const peaks=planes.map((_,i)=>Math.exp(-5*(cursor-i)**2));
   for(const {a,b,strength} of edges){
    const t=cursor-a.layer,c=strength?colour(b.diff):white;
@@ -114,7 +116,7 @@ function steeringView(canvas){
    if(k>.12)flare(p.u,p.v,r*(4+light*2),c,k*(.58+light*.4));
    disc(p.u,p.v,r,rgba(c,level+.42*light+.66*k))
   }
-  for(const layer of [2,6]){
+  for(const layer of [2,layers-1]){
    const p=planes[layer][centre],c=colour(p.diff);
    const r=layer===2?16:11;
    flare(p.u,p.v,layer===2?57:29,c,.74);

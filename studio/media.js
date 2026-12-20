@@ -1,7 +1,7 @@
 // A null insertion point edits the lead. A replacement carries a guarded
 // callback into the same picker so attachments can never change another row.
 const visualMime='application/vnd.after-hours.visual+json';
-const visualPrompt='Make a downloadable, self-contained UTF-8 HTML file for my After Hours article about [topic]. Show [visualization] and let the reader [interactions]. Use a complete HTML document, inline CSS and plain inline JavaScript. No CDN, external resources, requests, imports, frames, links, forms, storage, permissions, workers or eval. Embed any assets as data URLs. Keep the file under 4 MB. Use black, fine graphite rules, off-white type and one restrained accent. Fill the available 16:9 frame, use responsive canvas or SVG, and adapt to narrow screens and resizing. Make controls usable by touch and keyboard. Include reset, respect reduced motion and provide pause for animation. Return a single .html file ready to upload.';
+const visualPrompt='Make a downloadable, self-contained UTF-8 HTML file for my After Hours article about [topic]. Show [visualization] and let the reader [interactions]. Use a complete HTML document, inline CSS and plain inline JavaScript. No CDN, external resources, requests, imports, frames, links, forms, storage, permissions, workers or eval. Embed any assets as data URLs. Keep the file under 4 MB. Use black, fine graphite rules, off-white type and one restrained accent. Fill the available 16:9 frame, use responsive canvas or SVG, and adapt to narrow screens and resizing. Make controls usable by touch and keyboard. Include reset, respect reduced motion and provide pause for animation. Return a single .html file ready to upload. '+settingsPrompt();
 const accepts={lead:'image/png,image/jpeg,image/webp,image/avif',animation:'image/gif,image/webp,video/mp4,video/webm,.mp4,.webm',model:'.glb,model/gltf-binary',html:'.html,.htm,text/html'};
 const simulationNames={wave:'Standing waves',knot:'Torus knot',steering:'Neuron steering'};
 const visualName=name=>name.replace(/^images\//,'').replace(/-?[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}\.viz\.json$/i,'').replace(/\.viz\.json$/i,'').replaceAll('-',' ')||'Custom interactive';
@@ -66,35 +66,21 @@ function choices(rows){
 }
 function useLabel(point){return point?.commit?'Replace figure':point?'Insert figure':'Use as lead'}
 function chooseLead(simulation=false,point=null){
- const rows=simulation?[
-  ['wave','Standing waves','Drag · rotate · change mode'],
-  ['knot','Torus knot','Drag · zoom · change knot'],
-  ['steering','Neuron steering','Rotate · step through layers · steer'],
-  ['pendulum','Pendulum','Compare gravity on three worlds'],
-  ['lorenz','Lorenz attractor','Rotate · vary ρ']
- ]:[
+ if(simulation){openInteractives(point);return}
+ const rows=[
   ['lead','Image','JPG · PNG · WebP · AVIF'],
   ['animation','Animation','GIF · WebP · MP4 · WebM'],
   ['model','3D model','GLB'],
-  ['simulation','Interactive simulation','5 built-in scenes'],
+  ['interactive','Interactive','Library · Upload HTML · Settings'],
   ['graph','Function graph','Plot y = f(x, a)'],
-  ['html','Custom interactive','HTML · ChatGPT prompt'],
-  ['library','Media library','Reuse an upload']
+  ['library','Media library','Images · Videos · Models']
  ];
- const help=simulation?'Choose a simulation to try it.':'Preview before adding. Files up to 15 MB, packaged HTML up to 5 MB.';
- const back=()=>{chooseLead(false,point);return false};
- modal(simulation?'Interactive simulation':point?.commit?'Replace figure':point?'Inline media':'Lead media',choices(rows)+'<p class="leadHint">'+help+'</p>',simulation?[['Back',back]]:[]);
+ modal(point?.commit?'Replace figure':point?'Inline media':'Lead media',choices(rows)+'<p class="leadHint">Preview before adding. Files up to 15 MB, packaged HTML up to 5 MB.</p>',[]);
  for(const b of $('msg').querySelectorAll('[data-lead]'))b.onclick=()=>{
   const key=b.dataset.lead;
-  if(key==='simulation'){chooseLead(true,point);return}
+  if(key==='interactive'){openInteractives(point);return}
   if(key==='graph'){chooseGraph(point);return}
-  if(key==='html'){htmlPicker(point);return}
   if(key==='library'){browseMedia('',point).catch(e=>mediaIssue(e));return}
-  if(simulation){
-   const path='simulation:'+key,title=mediaTitle(path);
-   modal(title,previewSlot,[[useLabel(point),()=>useMedia(point,path)],['Back',()=>{chooseLead(true,point);return false}]]);
-   mediaPreview(key,'',title);return
-  }
   file(key,point)
  };
  $('msg').querySelector('button').focus({preventScroll:true})
@@ -105,23 +91,23 @@ function mediaIssue(error){
  if(!message){message=document.createElement('p');message.id='mediaError';message.setAttribute('role','alert');$('msg').prepend(message)}
  message.textContent=error.message;$('modal').scrollTop=0
 }
-function htmlPicker(point){
- modal('Custom interactive','<p>Choose one trusted, offline HTML file. Scripts run in an isolated frame. Use inline code and embedded assets. Keep the packaged file under 5 MB. Publishing shares the filename and source.</p>'+
+function htmlPicker(point,library,previous){
+ modal(previous?'Replace HTML':'Upload HTML','<p>Choose one trusted, offline HTML file. Scripts run in an isolated frame. Use inline code and embedded assets. Keep the packaged file under 5 MB. Publishing shares the filename and source.</p>'+
   '<button class="light" id="chooseHTML">Choose HTML file</button><p>Creating a new figure? Copy this prompt and replace the words in brackets.</p>'+
   '<textarea aria-label="ChatGPT prompt" readonly rows="6" id="visualPrompt"></textarea><button class="border" id="copyPrompt">Copy ChatGPT prompt</button>',[
-   ['Back',()=>{chooseLead(false,point);return false}]
+   ['Back',()=>{library.list();return false}]
   ]);
  $('visualPrompt').value=visualPrompt;
- $('chooseHTML').onclick=()=>file('html',point);
+ $('chooseHTML').onclick=()=>file('html',point,{library,previous});
  $('copyPrompt').onclick=async e=>{
   const button=e.currentTarget,field=$('visualPrompt');
   try{await navigator.clipboard.writeText(field.value);button.textContent='Copied'}
   catch{field.select();button.textContent='Selected · Ctrl+C or ⌘C'}
  }
 }
-function file(kind,point){
+function file(kind,point,interactive){
  if(saving||uploading)return;
- uploadKind={kind,point};$('file').accept=accepts[kind];$('file').value='';$('file').click()
+ uploadKind={kind,point,interactive};$('file').accept=accepts[kind];$('file').value='';$('file').click()
 }
 async function confirmUpload(point,body,type,caption){
  const target=post,button=$('buttons').firstChild;
@@ -149,25 +135,25 @@ $('file').onchange=async()=>{
  try{
   if(!input.size||input.size>15000000)throw Error('Choose a non-empty file up to 15 MB.');
   let type=/\.(mp4|webm|glb)$/i.test(input.name)?fileType(input.name):input.type||fileType(input.name);
-  let body=input,caption;
   if(kind==='html'){
    if(!/\.html?$/i.test(input.name)||input.size>5000000)throw Error('Choose an .html file under 5 MB.');
    const html=new TextDecoder('utf-8',{fatal:true}).decode(await input.arrayBuffer());
    const raw=JSON.stringify({format:'after-hours/1',name:input.name,html});
-   body=new Blob([raw],{type:visualMime});type=visualMime;
-   if(body.size>5000000)throw Error('The packaged HTML exceeds 5 MB. Use a smaller file.');
-   visualData(raw);caption=input.name.replace(/\.html?$/i,'').replace(/[-_]+/g,' ')
+   if(new Blob([raw]).size>5000000)throw Error('The packaged HTML exceeds 5 MB. Use a smaller file.');
+   if(!active())return;
+   const {library,previous}=choice.interactive;
+   library.preview(previous||'',visualData(raw),true);return
   }else if(!accepts[kind].split(',').includes(type))throw Error('Choose a matching media type.');
   if(kind==='model')await (await modelTools()).check(await input.arrayBuffer());
   if(type.startsWith('video/'))await checkMovie(input);
   if(!active())return;
-  const display=type.startsWith('image/')?'image':kind==='model'?'model':kind==='html'?'html':'video';
+  const display=type.startsWith('image/')?'image':kind==='model'?'model':'video';
   modal('Preview media',previewSlot+'<p>'+esc(input.name)+'</p>',[
-   [useLabel(point),()=>{confirmUpload(point,body,type,caption);return false}],
+   [useLabel(point),()=>{confirmUpload(point,input,type);return false}],
    ['Choose another',()=>{file(kind,point);return false}],
    ['Back',()=>{chooseLead(false,point);return false}]
   ]);
-  const url=URL.createObjectURL(body);
+  const url=URL.createObjectURL(input);
   mediaPreview(display,url,input.name,()=>URL.revokeObjectURL(url))
  }catch(e){if(active())mediaIssue(e)}
 };
@@ -198,12 +184,13 @@ async function browseMedia(cursor='',point=insertionPoint(),manage=false){
   function show(){
    search=input.value;area.replaceChildren();
    for(const item of uploads){
+    if(!manage&&item.type==='HTML')continue;
     if(!(item.type+' '+item.label+' '+item.where+' '+item.path).toLowerCase().includes(search.trim().toLowerCase()))continue;
     const b=document.createElement('button');b.className='leadChoice';
     b.innerHTML='<span>'+esc(item.label)+'</span><small>'+esc(item.type)+' · '+Math.ceil(item.size/1024)+' KB</small>';
     b.onclick=()=>inspect(item);area.append(b)
    }
-   if(!area.childElementCount)area.textContent=entries.length?'No matching uploads.':'No uploads yet. Add a file to a draft to keep it here.'
+   if(!area.childElementCount)area.textContent='No matching uploads. Find scenes and HTML in Interactive.';
   }
   input.oninput=show;show()
  }
@@ -217,7 +204,9 @@ async function browseMedia(cursor='',point=insertionPoint(),manage=false){
     (async()=>{
      const blob=await (await api('/'+path)).blob();
      if(type==='HTML'){
-      const data=visualFile(await blob.arrayBuffer());download(data.name,data.html,'text/html')
+      const data=visualFile(await blob.arrayBuffer());
+      if(data.scene)download(data.scene+'.viz.json',blob,'application/json');
+      else download(data.name,data.html,'text/html')
      }else download(path.slice(7),blob,blob.type)
     })().catch(mediaIssue);return false
    }],['Back',()=>{list();return false}]
@@ -237,6 +226,14 @@ $('editLead').onclick=()=>{
    }
    $('alt').value=post.alt=$('leadText').value.trim();thumb();change()
   }],
+  ...(interactivePath(path)?[['Settings',()=>{
+   const caption=$('leadText').value.trim();
+   openInteractives({lead:true,commit(next){
+    const {credit='',source=''}=post;
+    useMedia(null,next,caption);Object.assign(post,{credit,source});
+    $('credit').value=credit;if($('source'))$('source').value=source
+   }},path);return false
+  }]]:[]),
   ['Replace',()=>{chooseLead();return false}],
   ['Duplicate in article',()=>{
    const key=graph&&redraw();if(graph&&!key)return false;
