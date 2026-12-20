@@ -147,7 +147,7 @@ function article(p){
  }
  $('prose').querySelectorAll('img').forEach(im=>{im.loading='lazy';im.tabIndex=0;
  im.onclick=()=>showImage(im.src,im.alt);
- im.onkeydown=e=>{if(e.key==='Enter')im.click()}});
+ im.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();if(!e.repeat)im.click()}}});
  $('next').hidden=posts.length<2;
  if(window.renderMathInElement)window.renderMathInElement($('prose'),{throwOnError:false});
  if(!blank&&!p.lead)credit($('credit'),id,1);
