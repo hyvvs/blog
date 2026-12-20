@@ -5,10 +5,10 @@ collection: "Studies"
 slug: "steering-json"
 draft: false
 summary: "Can you change how an open-weight model behaves without retraining it? Turn up one neuron and follow the change through seven layers."
+lead: "images/neuron-steering-article-1618cc1f-827d-4dff-a4df-3c904d549658.viz.json"
 alt: "A seven-plane teaching network. Steer the centre of plane three and watch which later activations rise in amber or fall in blue."
 credit: "One edit in a toy network"
 note: "The model above computes a small network in your browser. The 32 cases below test a scoring rule. The proposed Qwen experiment hasn’t been run."
-interactive: "steering"
 ---
 
 Give a language model the same question twice, with the same instructions and the same settings. On the second run, reach into the middle of the computation and turn up one number. Does the answer change? Does it change in a way you can predict?
