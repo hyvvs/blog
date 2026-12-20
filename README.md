@@ -38,6 +38,47 @@ Studio automatically cleans **new profile photos, lead images, inline images and
 
 Check visible details like street signs or reflections yourself. Review videos, 3D files and embedded textures separately. Remote image links and files added directly to GitHub do not go through Studio’s upload service.
 
+## Reading and research tools
+
+**Search the journal.** Select **All posts** on the homepage. Type in **Search**, or press **/** on the index or a collection page. Each word must appear somewhere in the entry. Search covers article text, headings, titles, introductions, image descriptions, dates, collections, series and notes. Press **Enter** to focus the first match. Press **Esc** to clear the filter. Search runs in the browser over the entries available to that reader.
+
+**Navigate a study.** Use the **Heading** button or Markdown headings (`#`, `##`, `###`). The reader builds **Contents** under the opening figure and gives each heading an address. Select a heading there and copy the browser address to share that section. Renaming a heading can change its address. A thin line at the top tracks reading progress. Code blocks have a **Copy code** button. If clipboard access is unavailable and the text is selected, press **Ctrl+C** or **⌘C**.
+
+**Print or save a PDF.** Open the published article and select **Print / PDF** below the introduction. Choose a printer or the browser’s **Save as PDF** destination. Turn off browser headers and footers for a cleaner copy. The paper layout uses a light background, readable code and tables, figure captions and the article address. Interactive figures become stills. Give large files time to load. If the browser cannot capture a video or 3D file, follow the article address for the interactive version. The printer settings and PDF destinations available depend on the browser and device.
+
+### Notes and academic citations
+
+1. Put the cursor after the claim or sentence in **Write** and choose **Note / Cite**.
+2. Select **Footnote** for a short explanation or **Citation** for a source. Give it a unique key such as `period` or `smith-2025`. Type the note or the full reference, including authors, year, title and page where appropriate. Add an optional HTTPS source link.
+3. Choose **Insert**. The marker appears in the text and the definition at the end of the Markdown. To cite the same source again, enter the same type and key and leave the other fields empty.
+4. Check **Preview**. Footnotes use superscript numbers. Citations use square brackets. The reader numbers each list by first mention, with return arrows for every mention. Edit a definition in the Markdown to correct it everywhere. Check the citation details yourself.
+
+A complete example looks like this.
+
+```markdown
+The red line marks the measured period[^period]. We used the same method twice [@smith].
+
+[^period]: The average of ten swings.
+[@smith]: A. Smith (2025). *Example measurements*, p. 12. [Source](https://example.org/study)
+```
+
+Keep each definition on its own line, separated from the preceding paragraph by a blank line. A marker with no definition stays visible in the text. Leave code examples in code fences.
+
+### Series and related posts
+
+Expand **Post link, image description & margin note** in Write. Enter a **Series name** and optionally a **Part number** from 1 to 9999. Use the same name for all entries, even across collections. Title suggestions come from your library. Numbered entries come first. Unnumbered entries follow in publication order.
+
+The series list near the end of a published article marks the current entry. **Read next** follows the next part when available. Up to three **Related posts** are chosen by collection and shared title or introduction words. The reader skips the current article, series entries and the next link. Sections with no matches stay hidden. Draft Preview only includes the article being edited.
+
+## Autosave and recovery
+
+Studio saves an independent private recovery copy about two seconds after your last edit and periodically during continuous typing. This works even for incomplete articles and changes to live posts. Look for **Autosaved privately** above the title. **Save draft**, **Publish**, **Update live** and **Unpublish** remain explicit actions.
+
+- **Recover after an interruption.** Reopen Studio, choose **Recover edits** in the Posts sidebar, then select the title and time. On phones, open **Posts +** first. Review the text and status before saving. If the library changed since the copy was made, Studio can open it as a separate draft to protect newer work.
+- **Manage copies.** Different tabs keep separate copies. An explicit successful save clears that editing session’s automatic copy. The original copy you recovered stays available until you choose **Remove**. Check that you have saved the recovered post first.
+- **Connection problems.** Studio retries failed autosaves. If an error persists, keep the tab open and download the Markdown before reloading. The last keystrokes may be missing if the tab closes before the next successful autosave. Finish file uploads and save the post before backing up.
+- **Storage.** Hosted recovery copies are private in R2 under `recovery/`. Local Studio uses `.private/recovery/` on disk. They are separate from regular saved posts, GitHub, the public search index and ZIP exports. Profile changes still require **Save profile**.
+
 ## Choosing a lead
 
 Click **+ Lead image** next to the introduction. On a saved post, click its current thumbnail or label. Choose one option below. **Remove** returns the article to a text lead and keeps the file in your private media library.
@@ -47,12 +88,26 @@ Click **+ Lead image** next to the introduction. On a saved post, click its curr
 | Image | JPEG, PNG, WebP or AVIF | The existing image treatment on the index, full colour and enlargement in the article. |
 | Animation | GIF, animated WebP, MP4 or WebM | Animated images play as supplied. Video loops muted and has a Play or Pause button in the article. |
 | 3D model | A single self-contained GLB | The model turns slowly. Drag to rotate, use − or + to zoom, or select Reset to return to the starting view. If the file contains animation clips, the first clip plays. |
-| Interactive | Standing waves, Torus knot or Neuron steering | Readers can rotate each simulation and explore its controls. |
+| Interactive | Standing waves, Torus knot, Neuron steering, Function graph, Pendulum or Lorenz attractor | Each figure has its own controls. |
 
 1. Select the lead. **Interactive** needs no file. For a file, wait for the upload to finish. Studio accepts up to 15 MB per file. Smaller files load faster on phones.
 2. Open **Post link, image description & margin note** and add a short lead description and any credit. Explain what to look for in the introduction. Use **+ Image** in the writing toolbar to add any of the four types inside the article.
 3. Choose **Preview**, then **Phone width**. Open a post to use its controls. The index and collection artwork still open the article. In a model or simulation, focus the canvas and use the arrow keys to rotate, + and − to zoom, Space to pause or play and Home to reset. Reduced motion starts videos and simulations paused. GIF and WebP playback is controlled by the browser.
 4. Save as a draft or publish as usual. To change a published lead, replace it and choose **Update live**. The article URL stays the same. A file shared by other public posts stays online until the last reference is withdrawn.
+
+### Function graphs
+
+In either picker, choose **Interactive → Function graph**. Type the right side of the equation. For example, enter `sin(a*x)` and choose **Insert graph**. In the article, vary **a** with the slider from −5 to 5. Move the pointer across the curve, drag on a phone, or focus the plot and press the left and right arrow keys to inspect **x** and **y**. Use **+**, **−** and **Reset** to change the view.
+
+Use explicit multiplication, as in `2*x`. Formulas support `x`, `a`, `pi`, `e`, parentheses, `+`, `-`, `*`, `/`, `^` and the functions `sin`, `cos`, `tan`, `sqrt`, `abs`, `log` (natural logarithm), `exp`, `atan`, `floor` and `ceil`. Angles are in radians. Limit each expression to 120 characters. The graph samples the function, so check sharp changes and discontinuities separately.
+
+Try pairing `a*sin(x)` with `sin(a*x)`. Adjust each slider independently to compare amplitude and frequency. The initial parameter is 1. Readers’ changes do not edit the article.
+
+### Pendulum and Lorenz attractor
+
+- **Pendulum** models a one-metre pendulum released at 60 degrees. Select the gravity value to cycle through Earth, the Moon and Mars. Compare the time each swing takes.
+- **Lorenz attractor** traces a three-dimensional trajectory. Select **ρ** to cycle between 28, 20 and 36. Rotate to see how the two lobes overlap from different angles.
+- Both presets work as a lead or a figure between paragraphs, including in pairs. Drag to rotate, use **Play** or **Pause**, and choose **Reset** for the opening view. Reduced motion starts these figures paused.
 
 ### Neuron steering
 
@@ -128,7 +183,7 @@ Place the cursor between paragraphs and click **+ Image** in the writing toolbar
 | Image | Choose a JPEG, PNG, WebP or AVIF. Choose **Edit** and replace “Describe the image” with a useful description. Readers can enlarge the image. |
 | Animation | Choose a GIF, animated WebP, MP4 or WebM. Video loops muted and has its own Play or Pause control. |
 | 3D model | Choose a self-contained GLB with embedded textures. Drag to turn it and use the zoom or reset buttons. |
-| Interactive | Pick **Standing waves**, **Torus knot** or **Neuron steering**. Each copy has its own view, pause state and mode controls. |
+| Interactive | Choose a function graph or any of the five simulations. Each figure has independent controls. |
 
 To use the same upload twice, choose **Markdown & backups → Uploaded media → Insert figure** at the second position. Each copy can be controlled independently.
 
@@ -229,7 +284,7 @@ I repeated the measurement at three distances.
 The instrument stayed in one place while I moved the target.
 ```
 
-The supported front matter is one field per line. Use JSON double quotes for multiline values or punctuation. Optional keys are `summary`, `note`, `image`, `alt`, `credit`, `source`, `repo` and `demo`. Use one lead field per article. Use `image` for still images and animated images, `lead: "images/part.glb"` for a GLB, MP4 or WebM upload, or `interactive: wave`, `interactive: knot` or `interactive: steering` for a simulation. A slug defaults to the filename and stays fixed when the title changes. Use `images/example.jpg` for a media path under content, including inline Markdown images. Inline uploads can use regular Markdown, optional titles or reference definitions. The publisher includes only displayed images, so a Markdown example in a code block does not publish an upload. An absent local image blocks the build and leaves the previous deployment in place. Remote images require HTTPS. Markdown supports code fences, lists, links, tables and quotes. For math use double dollar signs for display equations. Pages with equations load KaTeX from jsDelivr. The site escapes raw HTML.
+The supported front matter is one field per line. Use JSON double quotes for multiline values or punctuation. Optional keys are `summary`, `note`, `image`, `alt`, `credit`, `source`, `repo` and `demo`. Use one lead field per article. Use `image` for still images and animated images, `lead: "images/part.glb"` for a GLB, MP4 or WebM upload, or `interactive: wave`, `interactive: knot` `interactive: steering`, `interactive: pendulum` or `interactive: lorenz` for a simulation. Graphs use `interactive: graph:sin%28a*x%29` or `![Sine curve](simulation:graph:sin%28a*x%29)` in the body. `series` and `part` group entries across collections. A slug defaults to the filename and stays fixed when the title changes. Use `images/example.jpg` for a media path under content, including inline Markdown images. Inline uploads can use regular Markdown, optional titles or reference definitions. The publisher includes only displayed images, so a Markdown example in a code block does not publish an upload. An absent local image blocks the build and leaves the previous deployment in place. Remote images require HTTPS. Markdown supports code fences, lists, links, tables and quotes. For math use double dollar signs for display equations. Pages with equations load KaTeX from jsDelivr. The site escapes raw HTML.
 
 ### Inline Markdown
 

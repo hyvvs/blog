@@ -6,7 +6,7 @@
 <div id="inside" hidden><small id="where"></small><h1 id="category"></h1><div id="choices"></div></div>
 </div><div id="slot"></div></div>
 <div id="feature"><small id="date"></small><button id="title"></button><button id="open" class="inline mono">Read post <span>↗</span></button></div>
-<div id="feed"><div class="feedHead"><h2>All posts</h2><p data-bio></p></div><div id="posts"></div><button id="more" class="mono" hidden>Show more posts</button></div>
+<div id="feed"><div class="feedHead"><h2>All posts</h2><p data-bio></p></div><div class="archiveTools"><label for="search">Search</label><input id="search" type="search" placeholder="Title, topic or phrase" autocomplete="off" maxlength="160" aria-controls="posts"><small role="status" id="matches"></small></div><div id="posts"></div><button id="more" class="mono" hidden>Show more posts</button></div>
 </section>
 <article id="paper" hidden>
 <div id="issue" class="inline"><small id="topic"></small><small id="published"></small></div>
@@ -15,8 +15,12 @@
 <figure id="plate"><div id="slot2"></div><figcaption class="inline"><span id="credit"></span><button id="zoom" class="mono">Enlarge +</button></figcaption><div id="controls" hidden><button id="turn">Rotate ↻</button><button id="mode">Change mode</button><button id="pause">Pause</button></div></figure>
 <div id="lead"><p id="dek"></p><div id="signed"><button id="author" class="inline"><span class="stamp" aria-hidden="true" data-initials></span><b data-name></b></button><small id="kind"></small></div></div>
 </div>
+<div id="reading"><div id="track" aria-hidden="true"></div></div>
+<div id="researchTools"><details id="contents"><summary>Contents</summary><nav aria-label="Article sections" id="sections"></nav></details><button class="mono" id="printArticle">Print / PDF ↗</button></div>
 <section id="copy"><aside><small>Margin note</small><p id="aside"></p><span data-initials></span></aside>
 <div id="bodycopy"><div id="prose"></div></div></section>
+<section class="further" id="sequence" hidden></section>
+<section class="further" id="related" hidden></section>
 <button id="next"><small>Read next</small><span id="nextname"></span><span>↗</span></button>
 </article>
 <footer><button id="top" class="mono">Back to top ↑</button><div class="inline"><a href="./feed.xml" class="mono">RSS</a><small>hyvvs</small></div></footer>

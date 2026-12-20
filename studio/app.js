@@ -38,15 +38,18 @@ async function mutate(action){
  }
  return r.delivery;
 }
-function save(){dirty=true;$('state').textContent='Unsaved changes'}
-window.onbeforeunload=e=>{if(dirty){e.preventDefault();e.returnValue=''}};
-function canLeave(){return !saving&&!uploading&&(!dirty||confirm('Discard the changes to this post?'))}
+const recovery=privateRecovery();
+function save(){dirty=true;recovery.schedule();$('state').textContent='Unsaved changes'}
+window.onbeforeunload=e=>{if(dirty&&!recovery.ready()){recovery.flush();e.preventDefault();e.returnValue=''}};
+function canLeave(){return !saving&&!uploading&&(!dirty||recovery.ready()||confirm('The latest edits are still unsaved. Leave anyway?'))}
 async function boot(selected){
  const r=await (await api('/api/library')).json();
  revision=r.revision;local=r.local;$('git').hidden=!local;
  data={...r,entries:r.entries.map(p=>({...p,original:p.slug}))};
  dirty=false;
  updateCloud(r.github);
+ $('seriesNames').replaceChildren(...Array.from(new Set(data.entries.map(p=>p.series).filter(Boolean)),v=>new Option(v,v)));
+ recovery.refresh();
  if(data.entries.length)load(data.entries.find(p=>p.slug===selected)||data.entries[0]);
  else load(entry());
 }
@@ -83,15 +86,15 @@ function thumb(){
  if(post.image){const im=new Image();im.src=photo(post.image);im.alt='Lead image';el.append(im)}
  else if(post.asset&&!/\.glb$/i.test(post.asset)){
   const v=document.createElement('video');v.src=photo(post.asset);v.preload='metadata';v.muted=true;v.playsInline=true;el.append(v)
- }else el.textContent=post.asset?'3D model':post.steering?'Neuron steering':post.knot?'Torus knot':post.wave?'Standing waves':'+ Lead image';
- $('remove').hidden=!post.image&&!post.asset&&!post.wave&&!post.knot&&!post.steering
+ }else el.textContent=post.asset?'3D model':post.experiment?experimentName(post.experiment):post.steering?'Neuron steering':post.knot?'Torus knot':post.wave?'Standing waves':'+ Lead image';
+ $('remove').hidden=!post.image&&!post.asset&&!post.wave&&!post.knot&&!post.steering&&!post.experiment
 }
-const fields={repo:'repo',demo:'demo',name:'titleField',date:'date',body:'bodyField',dek:'intro',credit:'credit',slug:'slug',alt:'alt',note:'note'};
+const fields={series:'series',part:'part',repo:'repo',demo:'demo',name:'titleField',date:'date',body:'bodyField',dek:'intro',credit:'credit',slug:'slug',alt:'alt',note:'note'};
 function write(){
  $('viewer').hidden=true;$('workspace').hidden=false;$('write').classList.add('on');$('view').classList.remove('on');stopPreview();resize()
 }
 function load(p){
- if(!p)return;dirty=false;$('state').textContent=p.original?'Saved':'New draft';
+ if(!p)return;recovery.leave();dirty=false;$('state').textContent=p.original?'Saved':'New draft';
  post=structuredClone(p);data.selected=p.key;write();$('rail').classList.remove('open');
  $('label').textContent=p.sample?'Example · edit to create a draft':'Your post';
  for(const [key,id] of Object.entries(fields))$(id).value=p[key]||'';$('slug').disabled=!!p.original;
@@ -144,12 +147,13 @@ function insertFigure(point,path){
   if(at>match.index&&at<end){at=end;break}
  }
  const src=path.startsWith('simulation:')?path:/\.(?:mp4|webm|glb)$/i.test(path)?'media:'+path:path;
- const label=src==='simulation:wave'?'Standing waves':src==='simulation:knot'?'Torus knot':src==='simulation:steering'?'Neuron steering':
-  /\.glb$/i.test(path)?'3D model':/\.(?:mp4|webm)$/i.test(path)?'Animation':'Describe the image';
+ const label=src.startsWith('simulation:')&&experimentName(src.slice(11))||'';
+ const description=label||(src==='simulation:wave'?'Standing waves':src==='simulation:knot'?'Torus knot':src==='simulation:steering'?'Neuron steering':
+  /\.glb$/i.test(path)?'3D model':/\.(?:mp4|webm)$/i.test(path)?'Animation':'Describe the image');
  const before=body.slice(0,at),after=body.slice(at);
  const left=before&&!before.endsWith('\n\n')?(before.endsWith('\n')?'\n':'\n\n'):'';
  const right=after.startsWith('\n\n')?'':after.startsWith('\n')?'\n':'\n\n';
- const block=left+'!['+label+']('+src+')'+right;
+ const block=left+'!['+description+']('+src+')'+right;
  replaceBody(at,at,block)
 }
 function offerRepair(){
@@ -165,30 +169,47 @@ function offerRepair(){
  return true
 }
 
-function setLead({image='',asset='',wave=false,knot=false,steering=false}={}){
- Object.assign(post,{image,asset,wave,knot,steering,alt:'',credit:'',source:''});
+function setLead({image='',asset='',wave=false,knot=false,steering=false,experiment=''}={}){
+ Object.assign(post,{image,asset,wave,knot,steering,experiment,alt:'',credit:'',source:''});
  $('alt').value=$('credit').value='';
  if($('source'))$('source').value='';
  thumb();change()
 }
 $('remove').onclick=()=>setLead();
+function chooseGraph(point){
+ modal('Function graph','<label><span class="cap">y =</span><input id="formula" maxlength="120" spellcheck="false"></label><p class="hint">Use x, a, pi, e, + − * / ^ and parentheses. Try sin(a*x), a*x^2 or exp(-x^2). The slider varies a from −5 to 5.</p><p id="graphError" role="alert"></p>',[
+  ['Insert graph',()=>{
+   try{
+    const key=curveKey($('formula').value);
+    if(point)insertFigure(point,'simulation:'+key);else setLead({experiment:key})
+   }catch(e){$('graphError').textContent=e.message;return false}
+  }],['Back',()=>{chooseLead(true,point);return false}]
+ ]);
+ $('formula').value=!point&&post.experiment?.startsWith('graph:')?decodeURIComponent(post.experiment.slice(6)):'sin(a*x)';
+ $('formula').select()
+}
 function chooseLead(simulation=false,point=null){
  const rows=simulation?[
   ['wave','Standing waves','Drag · rotate · change mode'],
   ['knot','Torus knot','Drag · zoom · change knot'],
-  ['steering','Neuron steering','Rotate · step through layers · steer']
+  ['steering','Neuron steering','Rotate · step through layers · steer'],
+  ['graph','Function graph','Plot y = f(x, a) · explore values'],
+  ['pendulum','Pendulum','Compare gravity on three worlds'],
+  ['lorenz','Lorenz attractor','Rotate · vary ρ']
  ]:[
   ['lead','Image','JPG · PNG · WebP · AVIF'],
   ['animation','Animation','GIF · WebP · MP4 · WebM'],
   ['model','3D model','GLB'],
-  ['simulation','Interactive','Waves · torus knot · neuron steering']
+  ['simulation','Interactive','Simulations · function graphs']
  ];
  const help=simulation?(point?'Choose a simulation to use in your article.':'Choose a built-in simulation. Open Preview to interact with it.'):'Up to 15 MB per file. Videos loop silently. Use a self-contained GLB with embedded textures.';
  modal(simulation?'Interactive simulation':point?'Inline media':'Lead image',rows.map(([key,title,detail])=>'<button class="leadChoice" data-lead="'+key+'"><span>'+title+'</span><small>'+detail+'</small></button>').join('')+'<p class="leadHint">'+help+'</p>',simulation?[[point?'← Inline options':'← Lead options',()=>{chooseLead(false,point);return false}]]:[]);
  for(const b of $('msg').querySelectorAll('[data-lead]'))b.onclick=()=>{
   const key=b.dataset.lead;
   if(key==='simulation'){chooseLead(true,point);return}
+  if(key==='graph'){chooseGraph(point);return}
   $('modal').close();
+  if(simulation&&experimentOf(key)&&!point){setLead({experiment:key});return}
   if(simulation){if(point)insertFigure(point,'simulation:'+key);else setLead({[key]:true})}
   else file(key,point)
  };
@@ -257,7 +278,7 @@ async function publish(){
  try{
   const p=prepared();saving=true;
   $('state').textContent='Saving…';$('editor').inert=true;
-  const sent=await mutate({kind:'save',post:p,original:p.original});dirty=false;
+  const sent=await mutate({kind:'save',post:p,original:p.original});recovery.finish();dirty=false;
   try{await boot(p.slug)}catch{
    $('state').textContent='Saved';toast('Saved in Studio. Reload to check GitHub status.');return
   }
@@ -406,9 +427,9 @@ $('profile').onclick=()=>{
  }
  draw()
 };
-$('erase').onclick=()=>modal('Delete this post?','<p>'+esc(post.name)+'</p><p>This removes the saved entry as well as any unsaved changes.</p>',[['Cancel',()=>{}],['Delete',()=>mutate({kind:'remove',slug:post.original}).then(()=>boot()).catch(trouble)]]);
+$('erase').onclick=()=>modal('Delete this post?','<p>'+esc(post.name)+'</p><p>This removes the saved entry as well as any unsaved changes.</p>',[['Cancel',()=>{}],['Delete',()=>mutate({kind:'remove',slug:post.original}).then(()=>{recovery.finish();return boot()}).catch(trouble)]]);
 function markdown(p){
- const m={title:p.name,date:p.date,slug:p.slug||autoSlug(p),collection:labels[p.g],draft:p.draft,summary:p.dek,note:p.note,image:p.image,lead:p.asset,credit:p.credit,alt:p.alt,source:p.source,repo:p.repo,demo:p.demo,interactive:p.wave?'wave':p.knot?'knot':p.steering?'steering':''};
+ const m={title:p.name,series:p.series,part:p.part,date:p.date,slug:p.slug||autoSlug(p),collection:labels[p.g],draft:p.draft,summary:p.dek,note:p.note,image:p.image,lead:p.asset,credit:p.credit,alt:p.alt,source:p.source,repo:p.repo,demo:p.demo,interactive:p.wave?'wave':p.knot?'knot':p.steering?'steering':p.experiment||''};
  return '---\n'+Object.entries(m).filter(([k,v])=>v!==''&&v!=null).map(([k,v])=>k+': '+JSON.stringify(v)).join('\n')+'\n---\n\n'+p.body+'\n'
 }
 $('md').onclick=()=>download((post.slug||autoSlug(post))+'.md',markdown(post),'text/markdown');
@@ -437,7 +458,7 @@ function parse(raw){
    const v=l.slice(i+1).trim();m[l.slice(0,i)]=v.startsWith('"')?JSON.parse(v):v;
  }
  lines.shift();const g=labels.indexOf(m.collection);
- return {...entry(),name:m.title||'',g:g<0?1:g,date:m.date||today(),slug:slugify(m.slug||m.title||''),body:lines.join('\n').trim(),image:m.image||'',asset:m.lead||'',knot:m.interactive==='knot',steering:m.interactive==='steering',note:m.note||'',alt:m.alt||'',credit:m.credit||'',source:m.source||'',repo:m.repo||'',demo:m.demo||'',dek:m.summary||'',wave:m.interactive==='wave',draft:true}
+ return {...entry(),series:m.series||'',part:m.part||'',experiment:experimentOf(m.interactive),name:m.title||'',g:g<0?1:g,date:m.date||today(),slug:slugify(m.slug||m.title||''),body:lines.join('\n').trim(),image:m.image||'',asset:m.lead||'',knot:m.interactive==='knot',steering:m.interactive==='steering',note:m.note||'',alt:m.alt||'',credit:m.credit||'',source:m.source||'',repo:m.repo||'',demo:m.demo||'',dek:m.summary||'',wave:m.interactive==='wave',draft:true}
 }
 async function oldImage(value){
  if(!value)return '';

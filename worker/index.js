@@ -51,6 +51,21 @@ function storeFor(bucket){
    return update.revision;
   },
   put:(name,buf)=>bucket.put('journal/'+name,buf),
+  async recoveries(){
+   const items=[];let cursor;
+   do{
+    const page=await bucket.list({prefix:'recovery/',include:['customMetadata'],cursor});
+    for(const obj of page.objects)items.push({id:obj.key.slice(9),time:obj.uploaded.getTime(),title:decodeURIComponent(obj.customMetadata?.title||'')});
+    cursor=page.truncated?page.cursor:undefined
+   }while(cursor);
+   return items
+  },
+  async recover(id){return (await bucket.get('recovery/'+id))?.json()},
+  async checkpoint(id,entry){
+   if(!entry)return bucket.delete('recovery/'+id);
+   const title=encodeURIComponent(Array.from(entry.post.name).slice(0,70).join(''));
+   await bucket.put('recovery/'+id,JSON.stringify(entry),{customMetadata:{title}})
+  },
   async media(cursor){
    const page=await bucket.list({prefix:'journal/images/',limit:50,cursor});
    const items=page.objects.map(o=>({path:o.key.slice(8),size:o.size})).filter(o=>isMedia(o.path));
@@ -95,6 +110,22 @@ async function handle(request,storage,authorized,local=false,github=null,example
    return dataResponse({...library,examples,local,site:storage.site,github:github?await github.status():null});
   }
   if(request.method!=='POST'||request.headers.get('Origin')!==u.origin||request.headers.get('X-After-Hours')!=='studio')return result('Not allowed','text/plain',403);
+  if(path==='api/recovery'&&storage.recoveries){
+   const {op,id,post,revision}=await request.json();
+   if(op==='list')return dataResponse((await storage.recoveries()).sort((a,b)=>b.time-a.time));
+   if(typeof id!=='string'||!/^([a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12})$/.test(id))return result('Invalid recovery ID','text/plain',400);
+   if(op==='get'){
+    const copy=await storage.recover(id);
+    return copy?dataResponse(copy):result('Copy no longer available','text/plain',404)
+   }
+   if(op==='put'){
+    // An incomplete draft is valid here. This store has no path into publication.
+    if(!post||typeof post.name!=='string'||typeof post.body!=='string'||typeof revision!=='string'||JSON.stringify(post).length>1000000)return result('Cannot save this recovery copy','text/plain',400);
+    await storage.checkpoint(id,{post,revision})
+   }else if(op==='remove')await storage.checkpoint(id,null);
+   else return result('Invalid recovery action','text/plain',400);
+   return dataResponse({ok:true})
+  }
   if(path==='api/github'&&github)return dataResponse(await github.action(await request.json(),u.origin));
   if(path==='api/upload'){
    const ext={'video/mp4':'mp4','video/webm':'webm','model/gltf-binary':'glb','image/jpeg':'jpg','image/png':'png','image/gif':'gif','image/avif':'avif','image/webp':'webp'}[request.headers.get('Content-Type')];

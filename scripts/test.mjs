@@ -676,7 +676,7 @@ test('Sandboxed Studio preview carries its own fonts, CSS and reader without aut
 function writerTools(){
  const mod={exports:{}};
  new Function('module','exports',read('vendor/marked.min.js'))(mod,mod.exports);
- const {writingFigures,changeDescription,figureLocations,moveFigure,figureMarkup}=new Function(read('studio/figure-size.js')+read('studio/figures.js')+
+ const {writingFigures,changeDescription,figureLocations,moveFigure,figureMarkup}=new Function(read('theme/equations.js')+read('studio/figure-size.js')+read('studio/figures.js')+
   '\nreturn {writingFigures,changeDescription,figureLocations,moveFigure,figureMarkup}')();
  const {lexer}=mod.exports;
  const layout=(s,from)=>figureLocations(s,from,lexer);
@@ -846,4 +846,44 @@ test('Drop guards preserve incomplete Markdown and separate neighboring blocks',
  for(const slot of [0,1,-1,4,0.5])assert.equal(move(plan,slot),text);
  const tight='## Heading\nText.\n\n'+media;
  assert.equal(move(layout(tight,tight.indexOf(media)),1),'## Heading\n\n'+media+'\n\nText.')
+});
+
+test('Footnotes, citations and repeats share a source and never scan code or HTML',()=>{
+ const body=['## Measurements','See [@demo] and a note[^a]. Again [@demo].','[^a]: A *short* note.','[@demo]: A. Student. [Study](https://example.org/study) <b>safe</b>', '~~~','[^b]: Secret','[@demo]','~~~','Inline `[@demo]` and [^undefined].'].join('\n\n');
+ const p=lib.transform({entries:[{...sample,body,draft:false}]},'/blog/').posts[0];
+ assert.match(p.html,/id="ref-1-2"/);assert.match(p.html,/href="#ref-1-2"/);
+ assert.match(p.html,/id="note-1"/);assert.match(p.html,/<em>short<\/em>/);
+ assert.match(p.html,/https:\/\/example.org\/study/);
+ assert.doesNotMatch(p.html,/id="ref-1-3"|<b>safe|<script>/);
+ assert.match(p.html,/\[\^undefined\]/);
+});
+test('Graph grammar, series and both new physical simulations survive Markdown and paired media',()=>{
+ const {compileCurve,curveKey}=new Function(read('theme/equations.js')+';return {compileCurve,curveKey}')();
+ assert.equal(compileCurve('2^3^2')(0,1),512);
+ assert.equal(compileCurve('-x^2+a')(3,2),-7);
+ assert.equal(compileCurve('sin(pi/2)+log(e)')(1,2),2);
+ for(const bad of ['document.cookie','a(1)','x=1','sqrt(','**2','1 2','x;1','2x','x+'.repeat(100)+'1'])assert.throws(()=>compileCurve(bad));
+ for(const experiment of ['lorenz','pendulum',curveKey('a * sin(x)')]){
+  const body='![Plot](simulation:'+experiment+'){width=80%} {split=60} ![Orbit](simulation:lorenz)';
+  const p={...sample,draft:false,series:'Light & sound',part:3,image:'',experiment,body};
+  const parsed=lib.parsePost(lib.writePost(p),'example.md');
+  const view=lib.transform({entries:[parsed]},'/blog/').posts[0];
+  assert.equal(view.series,p.series);assert.equal(view.part,3);assert.equal(view.lead.kind,experiment);
+  assert.deepEqual(view.figures.map(f=>f.kind),[experiment,'lorenz']);
+  assert.deepEqual(writerTools().scan(body).map(f=>f.kind),[experiment,'lorenz']);assert.deepEqual([...lib.postImages(p)],[]);
+  assert.throws(()=>lib.validateEntry({...p,part:-2}));
+  assert.throws(()=>lib.validateEntry({...p,steering:true}))
+ }
+});
+test('Private recovery stores incomplete edits separately and cannot publish or change the saved library',async t=>{
+ const {db}=temporary(t),head=db.read().revision,id=crypto.randomUUID();
+ const call=async(op,authorized=true)=>lib.handle(request('api/recovery',{op,id,post:{name:'Unfinished',body:''},revision:head}),db,authorized);
+ assert.equal((await call('put',false)).status,403);
+ assert.equal((await call('put')).status,200);
+ assert.equal((await (await call('list')).json())[0].id,id);
+ assert.equal((await (await call('get')).json()).post.name,'Unfinished');
+ assert.equal(db.read().revision,head);
+ assert.doesNotMatch(await (await lib.handle(request(''),db,false)).text(),/Unfinished/);
+ assert.equal((await call('remove')).status,200);
+ assert.equal((await call('get')).status,404);
 });

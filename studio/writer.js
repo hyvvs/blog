@@ -211,5 +211,10 @@ function createWriter(parent,source,toggle,changed){
   const item=scan(view.state.doc).find(f=>at>f.rowStart&&at<f.rowEnd);
   return item?.rowEnd??at
  }
- return {reset,select,replace,afterFigure,measure:()=>view.requestMeasure()}
+ function reference(at,tag,definition){
+  const end=view.state.doc.length;
+  view.dispatch({changes:at===end?{from:at,insert:tag+definition}:[{from:at,insert:tag},{from:end,insert:definition}],
+   selection:{anchor:at+tag.length},annotations:isolateHistory.of('full'),scrollIntoView:true})
+ }
+ return {reset,select,replace,reference,afterFigure,measure:()=>view.requestMeasure()}
 }

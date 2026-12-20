@@ -3,7 +3,10 @@ const leadPath=/^images\/[a-zA-Z0-9_.-]+\.(?:mp4|webm|glb)$/i;
 const isMedia=path=>typeof path==='string'&&(imagePath.test(path)||leadPath.test(path));
 function validateLead(p){
  if(p.asset&&(typeof p.asset!=='string'||!leadPath.test(p.asset)))throw Error('Choose an uploaded GLB, MP4 or WebM file.');
- if([p.image,p.asset,p.wave,p.knot,p.steering].filter(Boolean).length>1)throw Error('Choose only one lead.');
+ if(p.series!=null&&(typeof p.series!=='string'||p.series.length>100||/[\r\n]/.test(p.series)))throw Error('Use a series name of up to 100 characters.');
+ if(p.part&&(!p.series?.trim()||!/^[1-9]\d{0,3}$/.test(p.part)))throw Error('Add a series name and use a part number from 1 to 9999.');
+ if(p.experiment&&!experimentOf(p.experiment))throw Error('Choose a supported simulation or formula.');
+ if([p.image,p.asset,p.wave,p.knot,p.steering,p.experiment].filter(Boolean).length>1)throw Error('Choose only one lead.');
 }
 function validateMedia(ext,buffer){
  if(!['glb','mp4','webm'].includes(ext))return;

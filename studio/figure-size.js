@@ -18,6 +18,7 @@ function figureSource(href){
   if(href==='simulation:wave')kind='wave';
   else if(href==='simulation:knot')kind='knot';
   else if(href==='simulation:steering')kind='steering';
+  else if(href.startsWith('simulation:')&&experimentOf(href.slice(11)))kind=experimentOf(href.slice(11));
   else if(/^media:images\/[\w.-]+\.(glb|mp4|webm)$/i.test(href)){
    kind=/\.glb$/i.test(href)?'model':'video';src='/'+href.slice(6)
   }else if(/^images\/[\w.-]+\.(avif|gif|png|jpe?g|webp)$/i.test(href)){

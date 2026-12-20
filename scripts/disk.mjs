@@ -21,7 +21,22 @@ export function disk(engine,dir=root){
   }
   return {...profile,posts,revision:createHash('sha256').update(JSON.stringify([profile,posts])).digest('hex')};
  };
- return {read,write(old,action){
+ const recovery=path.join(priv,'recovery');
+ const copyFile=id=>path.join(recovery,id+'.json');
+ return {read,
+ recoveries(){
+  if(!fs.existsSync(recovery))return [];
+  return fs.readdirSync(recovery).filter(name=>/^[a-f0-9-]+\.json$/.test(name)).map(name=>{
+   const id=name.slice(0,-5);
+   return {id,time:fs.statSync(copyFile(id)).mtimeMs,title:this.recover(id).post.name.slice(0,70)}
+  })
+ },
+ recover(id){if(fs.existsSync(copyFile(id)))return JSON.parse(fs.readFileSync(copyFile(id),'utf8'))},
+ checkpoint(id,entry){
+  if(entry)write(copyFile(id),JSON.stringify(entry));
+  else fs.rmSync(copyFile(id),{force:true})
+ },
+ write(old,action){
   const before=read();
   if(before.revision!==old.revision)throw Error('File changed. Refresh first.');
   const next=engine.applyAction(old,action);

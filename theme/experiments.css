@@ -1,0 +1,10 @@
+:is(#leadControls,.inlineControls):has(.curveLabel){gap:6px 12px}
+@media(max-width:600px){
+ :is(#leadControls,.inlineControls):has(.curveLabel) .curveOutput{flex:1 0 100%;order:1}
+}
+.curveLabel{display:flex;align-items:center;gap:8px;max-width:100%;font:13px Mono;text-transform:none}
+.curveLabel input[type=range]{width:clamp(72px,20vw,132px);max-width:100%;padding:0;accent-color:#e8e8e8}
+.curveOutput{white-space:pre-wrap;overflow-wrap:anywhere;font:12px/1.5 Mono}
+.layer.rich canvas.live.curve{cursor:crosshair}
+#attach{overflow-wrap:anywhere;overflow:auto}
+#msg #formula{font:16px Mono;width:100%}

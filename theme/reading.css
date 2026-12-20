@@ -1,0 +1,72 @@
+/* Extend the archive and reading column, keeping the opening plate intact. */
+.archiveTools,#researchTools{display:flex;align-items:baseline;gap:1.6em;border-top:1px solid var(--hair);padding:16px 0}
+.archiveTools label,.archiveTools small,#researchTools,.further>small{color:#bababa}
+.archiveTools input{width:0;min-width:0;flex:1;background:none;border:none;color:white;font:400 clamp(16px,1.35cqw,20px) Grotesk;padding:3px 0}
+.archiveTools input::placeholder{color:#909090}
+.archiveTools input:focus-visible{outline:0;box-shadow:0 1px #999}
+#search::-webkit-search-cancel-button{cursor:pointer}
+#researchTools{justify-content:space-between;gap:12px}
+#contents{min-width:0;flex:1}
+#contents summary{cursor:pointer;width:fit-content}
+#sections{display:grid;gap:10px;padding:24px 0 8px;line-height:1.32}
+#sections a{text-decoration:none;overflow-wrap:anywhere;width:fit-content}
+#sections .subheading{margin-left:1.2em}
+#printArticle{margin-left:auto}
+#researchTools :is(a,button,summary):hover,.copySource:hover{color:white;text-decoration:underline;text-underline-offset:.2em}
+#reading{position:fixed;top:0;left:0;right:0;z-index:9;pointer-events:none}
+#track{height:2px;background:#ededed;transform-origin:left;transform:scaleX(0)}
+#prose [id]{scroll-margin-top:24px}
+#prose .copySource{margin:2em 0 0 auto;display:block;font-size:12px;color:#c3c3c3;padding:.5em 0}
+#prose .copySource+pre{margin-top:0}
+#prose .noteLink{font:400 .78em Mono;text-decoration:none}
+#prose .noteLink:hover,.returnMark:hover{text-decoration:underline}
+#prose .endNotes{border-top:1px solid var(--hair);margin-top:3em;font-size:.88em}
+.endNotes ol{padding-left:1.6em}
+.endNotes li::marker,.returnMark{font-family:Mono;font-size:.84em}
+.returnMark{padding:.2em;text-decoration:none}
+.further{border-top:1px solid var(--hair);padding:2.4em 0;overflow-wrap:anywhere}
+.further>small{display:block;margin-bottom:1em}
+.further>:is(a,div){display:grid;grid-template-columns:27% minmax(0,1fr) auto;gap:2%;align-items:center;font-size:clamp(20px,2.1cqw,32px);letter-spacing:-.03em;padding:.6em 0;text-decoration:none}
+.further [aria-current]{color:#999}
+.further a:hover span:first-of-type{text-decoration:underline;text-underline-offset:.2em}
+@media(max-width:600px){
+ .archiveTools{gap:12px}
+ #researchTools{position:relative}
+ #printArticle{position:absolute;right:0;top:16px}
+ #sections{padding-top:18px}
+ .further>:is(a,div){grid-template-columns:minmax(0,1fr) auto;gap:.22em}
+ .further small{grid-column:1/-1}
+}
+.printStill{display:none}
+@page{size:auto;margin:17mm}
+@media print{
+ html:has(#paper:not([hidden])),html:has(#paper:not([hidden])) body{background:white!important;color:#111!important;color-scheme:light;scrollbar-gutter:auto}
+ #root:has(#paper:not([hidden])){width:100%;max-width:none;container-type:normal}
+ #root:has(#paper:not([hidden])) :is(header,footer),#paper :is(#reading,#researchTools,#next,.copySource,#controls,#leadControls,.inlineControls,.returnMark,.further,#hit,#zoom,#frame i,.ink),dialog{display:none!important}
+ #paper,#paper *{animation:none!important;transition:none!important;color:#111!important;text-shadow:none!important;max-height:none;overflow:visible}
+ #paper #headline{font-size:30pt;line-height:1.08;letter-spacing:-.05em;margin:10pt 0 16pt}
+ #paper #issue{padding:0 0 6pt;border-bottom:1px solid #999}
+ #paper :is(small,figcaption,.mono){font-size:8pt}
+ #paper :is(#opening,#copy){display:block;padding:10pt 0}
+ #paper #lead,#paper.textonly #lead{max-width:none;margin:12pt 0 0}
+ #paper #dek{font-size:15pt;line-height:1.3}
+ #paper #signed{font-size:10pt;padding-top:8pt}
+ #paper #copy aside{position:static;font-size:9pt;border-left:1px solid #888;padding:0 10pt;margin:0 0 14pt;break-inside:avoid}
+ #paper #bodycopy{font-size:11pt;line-height:1.5;max-width:none}
+ #paper #prose :is(pre,code,table,th,td){white-space:pre-wrap;overflow-wrap:anywhere;background:none;font-size:9pt}
+ #paper #prose table{display:table;width:100%;table-layout:fixed}
+ #paper #prose tr,#paper :is(figure,.figurePair,#opening,img){break-inside:avoid}
+ #paper #prose :is(h1,h2,h3,h4){break-after:avoid}
+ #paper #prose img{max-height:68vh;object-fit:contain}
+ #paper #slot2{height:64mm;min-height:0}
+ #paper :is(.layer,.inlineStage,#clip){overflow:hidden}
+ #paper .inlineStage{max-height:86mm}
+ #paper .inlineStage:empty,#paper .inlineStage:has(.printStill) .layer,#paper #slot2:has(.printStill) #frame{display:none}
+ #paper .printStill{display:block;width:100%;height:100%;object-fit:contain}
+ #paper .inlineMedia:not(.mounted){padding:0}
+ #paper :is(canvas,video){object-fit:contain}
+ #paper .endNotes a[href^="http"]::after{content:" (" attr(href) ")";font:8pt Mono}
+ #paper a{color:inherit}
+ #paper .inlineMedia figcaption::after{content:" / Interactive figure online"}
+ #paper::after{display:block;border-top:1px solid #aaa;margin-top:1em;padding-top:1em;content:"After Hours   /   " attr(data-permalink);font:8pt Mono;overflow-wrap:anywhere}
+}

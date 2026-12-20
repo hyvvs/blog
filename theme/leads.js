@@ -69,7 +69,7 @@ function createLead(p,base,reduced,figure=null,state={}){
  let article=false,failed=false,paused=state.paused??reduced.matches,frame=0,mode=state.mode??3,video,canvas,saveView;
  const caption=()=>{
   if(figure)return;
-  const text=credit||(kind==='steering'?'Neuron steering · toy network':kind==='video'?'Animation':kind==='model'?'3D model':'Torus knot (2, '+mode+')');
+  const text=credit||experimentName(kind)||(kind==='steering'?'Neuron steering · toy network':kind==='video'?'Animation':kind==='model'?'3D model':'Torus knot (2, '+mode+')');
   const el=document.getElementById('credit');el.replaceChildren('Fig. 01  /  ');
   if(source){
    const link=document.createElement('a');link.textContent=text+' ↗';link.href=source;
@@ -90,7 +90,10 @@ function createLead(p,base,reduced,figure=null,state={}){
  };
  const play=()=>video.play().catch(()=>{if(!signal.aborted){paused=true;pause.textContent='Play'}});
  let pause;
- if(kind==='video'){
+ if(kind.startsWith('graph:')){
+  canvas=document.createElement('canvas');canvas.className='live curve';layer.append(canvas,ink);
+  graphView(canvas,tools,button,decodeURIComponent(kind.slice(6)),state,()=>article)
+ }else if(kind==='video'){
   video=document.createElement('video');video.muted=video.defaultMuted=video.loop=video.playsInline=true;
   video.preload='auto';video.setAttribute('aria-label',alt);
   video.onerror=fail;
@@ -103,6 +106,7 @@ function createLead(p,base,reduced,figure=null,state={}){
   if(!paused)play()
  }else{
   const knot=kind==='knot',wave=kind==='wave',steering=kind==='steering';
+  const experiment=kind==='pendulum'||kind==='lorenz';
   const yaw=steering?-.46:wave?-.48:knot?-.36:0,pitch=steering?-.26:wave ? .43 : knot ? .50 : 0;
   let {angle=yaw,tilt=pitch,zoom=1,time=steering?3.5:0,waveMode=2,dose=1}=state;
   let drag,paint,previous=0,edit,visible=true;
@@ -113,24 +117,31 @@ function createLead(p,base,reduced,figure=null,state={}){
   const draw=()=>paint?.(angle,tilt,zoom,0);
   const limit=t=>Math.max(-1.48,Math.min(1.48,t));
   const scale=f=>{zoom=Math.min(2.2,Math.max(.5,f*zoom));draw()};
-  const reset=()=>{angle=yaw;tilt=pitch;zoom=1;if(steering){time=3.5;edit(1)}draw()};
+  const reset=()=>{angle=yaw;tilt=pitch;zoom=1;if(steering){time=3.5;edit(1)}if(experiment){time=0;edit(0)}draw()};
   const tick=now=>{
    if(signal.aborted||failed)return;
    if(paint&&visible&&!paused&&!drag&&!document.hidden&&now-previous>=32){
     const step=Math.min(60,now-previous)/1000;previous=now;
-    if(steering)time=(time+step*1.45)%8;else if(wave)time+=step*1.15;else angle+=step*(knot ? .42 : .25);
+    if(experiment)time+=step;else if(steering)time=(time+step*1.45)%8;else if(wave)time+=step*1.15;else angle+=step*(knot ? .42 : .25);
     paint(angle,tilt,zoom,step)
    }
    frame=requestAnimationFrame(tick)
   };
   button('Rotate ↻',()=>{angle+=.44;draw()});
-  if(steering){
-   tools.classList.add('steeringControls');
-   const model=steeringView(canvas);
-   // A long article shouldn't keep painting the network above the viewport.
+  if(experiment||steering){
    const view=new IntersectionObserver(entries=>{visible=entries.at(-1).isIntersecting});
    view.observe(canvas);
-   signal.addEventListener('abort',()=>view.disconnect(),{once:true});
+   signal.addEventListener('abort',()=>view.disconnect(),{once:true})
+  }
+  if(experiment){
+   const scene=experimentView(canvas,kind);
+   const selector=button('',()=>{edit((mode+1)%3);time=0;draw()});
+   selector.title=kind==='pendulum'?'Change gravity':'Change ρ';
+   edit=index=>{mode=index;selector.textContent=scene.change(index)};
+   edit(state.mode??0);paint=()=>scene.paint(angle,tilt,zoom,time);draw()
+  }else if(steering){
+   tools.classList.add('steeringControls');
+   const model=steeringView(canvas);
    paint=()=>model.paint(angle,tilt,zoom,time);
    const doses=document.createElement('span'),output=document.createElement('output');
    doses.className='steer';doses.setAttribute('role','group');doses.setAttribute('aria-label','Layer 3 activation offset');
@@ -243,6 +254,25 @@ function mountInline(prose,figures,base,reduced){
  const observer=new IntersectionObserver(items=>{
   for(const entry of items)update(entry.target,entry.isIntersecting)
  },{rootMargin:'320px 0px'});
+ // A browser print is synchronous. Supply still frames even for simulations
+ // several screens away, without opening additional video or WebGL contexts.
+ const printViews=new Map();
+ function beforePrint(){
+  for(const el of prose.querySelectorAll('.inlineMedia')){
+   if(active.has(el)||printViews.has(el))continue;
+   const lead=figures[Number(el.dataset.figure)];
+   if(!lead||lead.kind==='model'||lead.kind==='video')continue;
+   const widget=createLead({lead},base,reduced,el,{...saved.get(el),paused:true});
+   const stage=el.querySelector('.inlineStage');
+   stage.append(widget.layer);printViews.set(el,widget)
+  }
+ }
+ function afterPrint(){
+  for(const widget of printViews.values()){widget.dispose();widget.layer.remove()}
+  printViews.clear()
+ }
+ window.addEventListener('beforeprint',beforePrint);
+ window.addEventListener('afterprint',afterPrint);
  // Keep keyboard focus while a figure scrolls offscreen, then free it on blur.
  const blur=e=>{
   const el=e.target.closest('.inlineMedia');
@@ -251,7 +281,9 @@ function mountInline(prose,figures,base,reduced){
  prose.addEventListener('focusout',blur);
  for(const el of prose.querySelectorAll('.inlineMedia'))observer.observe(el);
  return ()=>{
-  closed=true;observer.disconnect();prose.removeEventListener('focusout',blur);
+  closed=true;observer.disconnect();afterPrint();
+  window.removeEventListener('beforeprint',beforePrint);
+  window.removeEventListener('afterprint',afterPrint);prose.removeEventListener('focusout',blur);
   for(const widget of active.values())widget.dispose();
   active.clear()
  }
