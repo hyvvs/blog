@@ -6,9 +6,9 @@ function createWriter(parent,source,toggle,changed){
  const reduced=matchMedia('(prefers-reduced-motion: reduce)');
  const showSource=StateEffect.define();
  const widgets=new WeakMap();
- const scan=doc=>{
+ const scan=(doc,blocks)=>{
   // A partial Markdown edit must never make the text field unusable.
-  try{return writingFigures(doc.toString(),marked.lexer)}catch{return []}
+  try{return writingFigures(doc.toString(),marked.lexer,blocks)}catch{return []}
  };
  function current(dom,items=scan(view.state.doc)){
   const row=dom.closest('.figurePair')||dom;
@@ -18,17 +18,40 @@ function createWriter(parent,source,toggle,changed){
  function edit(dom){
   const item=current(dom);
   if(!item)return;
-  function apply(width){
-   const raw=figureMarkup(item,width,$('figureText').value.trim());
-   if(raw!==item.raw)replace(item.from,item.to,raw,false)
+  const graph=item.kind.startsWith('graph:');
+  const snapshot=view.state.doc;
+  function draft(){
+   if(!size.reportValidity())return;
+   const width=size.value?size.valueAsNumber:null;
+   const caption=input.value.trim();
+   if(graph){
+    const key=redraw();if(!key)return;
+    const label=caption===experimentName(item.kind)?experimentName(key):caption;
+    return mediaMarkup('simulation:'+key,label,width)
+   }
+   return figureMarkup(item,width,caption)
   }
-  modal('Edit figure','<label><span class="cap">Description</span><input id="figureText" autocomplete="off"></label>'+
+  modal('Edit figure',(graph?graphForm:'')+previewSlot+
+   '<label><span class="cap">Description</span><input id="figureText" autocomplete="off"></label>'+
    '<label><span class="cap">Width · 30–100% of '+(item.split?'cell':'column')+'</span><input type="number" id="figureWidth" min="30" max="100" step="1" placeholder="Automatic"></label>',[
    ['Apply',()=>{
-    if(!size.reportValidity())return false;
-    apply(size.value?size.valueAsNumber:null)
+    const raw=draft();if(!raw)return false;
+    if(raw!==item.raw)replace(item.from,item.to,raw,false)
    }],
-   ...(item.width?[['Reset size',()=>apply(null)]]:[]),
+   ['Replace',()=>{
+    const caption=input.value.trim(),width=size.value?size.valueAsNumber:null;
+    if(!size.reportValidity())return false;
+    chooseLead(false,{item,commit(path,label){
+     if(view.state.doc!==snapshot)throw Error('The article changed. Choose the figure again.');
+     const generated=caption===mediaTitle(item.src||'simulation:'+item.kind);
+     replace(item.from,item.to,mediaMarkup(path,generated?label:caption,width))
+    }});return false
+   }],
+   ['Duplicate',()=>{
+    const raw=draft();if(!raw)return false;
+    replace(item.rowEnd,item.rowEnd,'\n\n'+raw)
+   }],
+   ...(item.width?[['Reset size',()=>{size.value='';$('buttons').firstChild.click();return false}]]:[]),
    ['Remove figure',()=>{
     if(item.split){
      const sibling=scan(view.state.doc).find(f=>f.rowStart===item.rowStart&&f.side!==item.side);
@@ -40,8 +63,13 @@ function createWriter(parent,source,toggle,changed){
     requestAnimationFrame(()=>view.focus())
    }]
   ]);
-  const input=$('figureText');input.value=item.alt;input.select();
+  const input=$('figureText');input.value=item.alt;if(!graph)input.select();
   const size=$('figureWidth');size.value=item.width??'';
+  const redraw=graph?graphPreview(item.kind):mediaPreview(item.kind,item.src,item.alt);
+  const resizeDemo=()=>{$('mediaDemo').style.setProperty('--demo-width',size.value&&size.validity.valid?size.value+'%':'100%')};
+  size.oninput=resizeDemo;resizeDemo();
+  if(graph)$('formula').select();
+  if(graph)$('formula').onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing){e.preventDefault();$('buttons').firstChild.click()}}
   size.onkeydown=input.onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing){e.preventDefault();$('buttons').firstChild.click()}}
  }
  class Figure extends WidgetType{
@@ -68,7 +96,7 @@ function createWriter(parent,source,toggle,changed){
    const caption=document.createElement('figcaption');
    const label=document.createElement('button'),action=document.createElement('button');
    label.textContent=alt||'Add description';action.textContent='Edit';
-   label.title=action.title='Edit description, width or remove figure';
+   label.title=action.title='Edit, replace, duplicate or remove this figure';
    label.onclick=action.onclick=()=>edit(box);action.setAttribute('aria-label','Edit figure');
    caption.append(label,mover.attach(box,screen,kind),action);figure.append(caption);
    const measure=new ResizeObserver(()=>view.requestMeasure());measure.observe(box);
@@ -115,15 +143,35 @@ function createWriter(parent,source,toggle,changed){
    this.cells.forEach((cell,i)=>cell.destroy(grid.children[i]))
   }
  }
+ // A small gutter control at a genuine paragraph gap. It never becomes
+ // part of the Markdown and doesn't appear inside code, lists or tables.
+ class Gap extends WidgetType{
+  eq(){return true}
+  toDOM(view){
+   const b=document.createElement('button');b.type='button';b.className='mediaGap';
+   b.setAttribute('aria-label','Insert media between paragraphs');b.setAttribute('aria-haspopup','dialog');
+   b.title='Insert media here';b.textContent='+';
+   b.onclick=()=>{
+    const point=insertionPoint();point.end=view.posAtDOM(b)-1;chooseLead(false,point)
+   };
+   return b
+  }
+ }
  function display(doc,raw){
   if(raw)return Decoration.none;
-  const items=scan(doc),ranges=[];
+  const blocks=[],items=scan(doc,blocks),ranges=[];
+  for(let i=1;i<blocks.length;i++){
+   const prev=blocks[i-1].to,next=blocks[i].from;
+   if(/^\n[ \t]*\n\s*$/.test(doc.sliceString(prev,next))){
+    ranges.push(Decoration.widget({widget:new Gap(),side:-1}).range(prev+1))
+   }
+  }
   for(let i=0;i<items.length;i++){
    const item=items[i];
    const widget=item.split?new Pair(item,items[++i]):new Figure(item);
    ranges.push(Decoration.replace({block:true,inclusive:false,widget}).range(item.rowStart,item.rowEnd))
   }
-  return Decoration.set(ranges)
+  return Decoration.set(ranges,true)
  }
  const media=StateField.define({
   create:state=>({raw:false,ranges:display(state.doc,false)}),
@@ -139,8 +187,8 @@ function createWriter(parent,source,toggle,changed){
   ]
  });
  function syncMode(state){
-  const {raw,ranges}=state.field(media);
-  toggle.hidden=!raw&&!ranges.size;
+  const {raw}=state.field(media);
+  toggle.hidden=!raw&&!state.doc.toString().includes('![');
   toggle.textContent=raw?'Show media':'Markdown';
   toggle.title=raw?'Display figures in the text':'Show Markdown for all figures';
   toggle.setAttribute('aria-pressed',String(raw))

@@ -1,7 +1,7 @@
 // Use the reader's lexer so code, escaped syntax and ordinary prose remain
 // editable text. Never turn arbitrary Markdown into HTML in the owner UI.
 function writingFigures(body,lexer,blocks){
- if(!body.includes('!['))return [];
+ if(!blocks&&!body.includes('!['))return [];
  const figures=[];
  let offset=0;
  for(const block of lexer(body,{gfm:true})){

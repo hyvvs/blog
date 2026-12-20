@@ -1,5 +1,5 @@
 // The same handler serves the private deployment and the local Markdown checkout.
-const types={mp4:'video/mp4',webm:'video/webm',glb:'model/gltf-binary',png:'image/png',jpg:'image/jpeg',jpeg:'image/jpeg',gif:'image/gif',webp:'image/webp',avif:'image/avif',svg:'image/svg+xml',css:'text/css',ttf:'font/ttf',js:'application/javascript',xml:'application/rss+xml'};
+const types={json:'application/json',mp4:'video/mp4',webm:'video/webm',glb:'model/gltf-binary',png:'image/png',jpg:'image/jpeg',jpeg:'image/jpeg',gif:'image/gif',webp:'image/webp',avif:'image/avif',svg:'image/svg+xml',css:'text/css',ttf:'font/ttf',js:'application/javascript',xml:'application/rss+xml'};
 const fileType=key=>types[key.split('.').pop().toLowerCase()]||'application/octet-stream';
 const result=(content,type='text/plain',status=200,cache='private, no-store')=>new Response(content,{status,headers:{'Content-Type':type,'Cache-Control':cache,'X-Content-Type-Options':'nosniff','Referrer-Policy':'strict-origin-when-cross-origin'}});
 const dataResponse=data=>result(JSON.stringify(data),'application/json');
@@ -128,16 +128,18 @@ async function handle(request,storage,authorized,local=false,github=null,example
   }
   if(path==='api/github'&&github)return dataResponse(await github.action(await request.json(),u.origin));
   if(path==='api/upload'){
-   const ext={'video/mp4':'mp4','video/webm':'webm','model/gltf-binary':'glb','image/jpeg':'jpg','image/png':'png','image/gif':'gif','image/avif':'avif','image/webp':'webp'}[request.headers.get('Content-Type')];
+   const ext={'application/vnd.after-hours.visual+json':'viz.json','video/mp4':'mp4','video/webm':'webm','model/gltf-binary':'glb','image/jpeg':'jpg','image/png':'png','image/gif':'gif','image/avif':'avif','image/webp':'webp'}[request.headers.get('Content-Type')];
    if(typeof ext!=='string')return result('Unsupported media','text/plain',400);
-   let buf=await request.arrayBuffer();
+   let buf=await request.arrayBuffer(),visual;
    if(buf.byteLength>15000000)return result('Maximum image size is 15 MB.','text/plain',400);
    try{
     const type=request.headers.get('Content-Type');
     if(type.startsWith('image/'))buf=cleanImage(type,buf).buffer;
+    else if(ext==='viz.json')visual=visualFile(buf);
     else validateMedia(ext,buf)
    }catch(e){return result(e.message,'text/plain',400)}
-   const name='images/'+crypto.randomUUID()+'.'+ext;
+   const label=visual?visual.name.replace(/\.html?$/i,'').toLowerCase().replace(/[^a-z0-9]+/g,'-').slice(0,50)+'-':'';
+   const name='images/'+label+crypto.randomUUID()+'.'+ext;
    await storage.put(name,buf);return dataResponse({path:name})
   }
   if(path==='api/library'){

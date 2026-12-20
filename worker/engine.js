@@ -70,10 +70,10 @@ function renderMarkdown(raw,base,images,figures=[]){
    const size=width?' style="width:'+width+'%"':'';
    const path=href.startsWith('media:')?href.slice(6):'';
    const kind=href==='simulation:wave'?'wave':href==='simulation:knot'?'knot':href==='simulation:steering'?'steering':
-     leadPath.test(path)?(/\.glb$/i.test(path)?'model':'video'):href.startsWith('simulation:')?experimentOf(href.slice(11)):'';
+     leadPath.test(path)?assetKind(path):href.startsWith('simulation:')?experimentOf(href.slice(11)):'';
    if(kind){
     if(path)images?.add(path);
-    const alt=text||experimentName(kind)||({wave:'Standing waves',knot:'Torus knot',steering:'Neuron steering',video:'Animation',model:'3D model'})[kind];
+    const alt=text||experimentName(kind)||({wave:'Standing waves',knot:'Torus knot',steering:'Neuron steering',video:'Animation',model:'3D model',html:'Custom interactive'})[kind];
     const index=figures.push({kind,src:path?base+path:'',alt})-1;
     return '<figure class="inlineMedia'+(width?' sizedFigure':'')+'" data-figure="'+index+'"><div class="inlineStage"'+size+'></div><figcaption>'+escapeText(alt)+'</figcaption></figure>\n'
    }
@@ -124,7 +124,7 @@ function transform(data,base,opts={}){
    seen.add(p.slug);
    validateLead(p);
    const img=pictureURL(p.image,base);
-   const kind=p.experiment||(p.steering?'steering':p.knot?'knot':p.asset?(/\.glb$/i.test(p.asset)?'model':'video'):'');
+   const kind=p.experiment||(p.steering?'steering':p.knot?'knot':p.asset?assetKind(p.asset):'');
    const lead=kind?{kind,src:p.asset?base+p.asset:'',alt:p.alt||p.name,credit:p.credit||'',source:/^https:\/\//.test(p.source)?p.source:''}:undefined;
    const id=lead?'lead-'+p.slug:img?'pic-'+p.slug:p.wave?'wave':'none';
    if(img)pics[id]=[img,p.credit||p.alt||'Lead image',/^https:\/\//.test(p.source)?p.source:null,p.alt||p.name];

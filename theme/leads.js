@@ -69,7 +69,7 @@ function createLead(p,base,reduced,figure=null,state={}){
  let article=false,failed=false,paused=state.paused??reduced.matches,frame=0,mode=state.mode??3,video,canvas,saveView;
  const caption=()=>{
   if(figure)return;
-  const text=credit||experimentName(kind)||(kind==='steering'?'Neuron steering · toy network':kind==='video'?'Animation':kind==='model'?'3D model':'Torus knot (2, '+mode+')');
+  const text=credit||experimentName(kind)||(kind==='steering'?'Neuron steering · toy network':kind==='html'?alt||'Custom interactive':kind==='video'?'Animation':kind==='model'?'3D model':'Torus knot (2, '+mode+')');
   const el=document.getElementById('credit');el.replaceChildren('Fig. 01  /  ');
   if(source){
    const link=document.createElement('a');link.textContent=text+' ↗';link.href=source;
@@ -89,8 +89,11 @@ function createLead(p,base,reduced,figure=null,state={}){
   pause.textContent=paused?'Play':'Pause'
  };
  const play=()=>video.play().catch(()=>{if(!signal.aborted){paused=true;pause.textContent='Play'}});
- let pause;
- if(kind.startsWith('graph:')){
+ let pause,custom;
+ if(kind==='html'){
+  layer.append(ink);custom=mountVisual(layer,src,alt,signal);
+  button('Restart',custom.reset)
+ }else if(kind.startsWith('graph:')){
   canvas=document.createElement('canvas');canvas.className='live curve';layer.append(canvas,ink);
   graphView(canvas,tools,button,decodeURIComponent(kind.slice(6)),state,()=>article)
  }else if(kind==='video'){
@@ -217,7 +220,7 @@ function createLead(p,base,reduced,figure=null,state={}){
  return {
   layer,
   display(open){
-   article=open;
+   article=open;custom?.display(open);
    if(canvas)canvas.tabIndex=open?0:-1;
    tools.hidden=!open||failed;
    if(open){(figure||document.getElementById('plate')).append(tools);caption()}
@@ -261,7 +264,7 @@ function mountInline(prose,figures,base,reduced){
   for(const el of prose.querySelectorAll('.inlineMedia')){
    if(active.has(el)||printViews.has(el))continue;
    const lead=figures[Number(el.dataset.figure)];
-   if(!lead||lead.kind==='model'||lead.kind==='video')continue;
+   if(!lead||lead.kind==='model'||lead.kind==='video'||lead.kind==='html')continue;
    const widget=createLead({lead},base,reduced,el,{...saved.get(el),paused:true});
    const stage=el.querySelector('.inlineStage');
    stage.append(widget.layer);printViews.set(el,widget)

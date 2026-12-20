@@ -24,6 +24,18 @@ export function disk(engine,dir=root){
  const recovery=path.join(priv,'recovery');
  const copyFile=id=>path.join(recovery,id+'.json');
  return {read,
+ media(cursor){
+  const files=new Map();
+  for(const folder of [priv,base]){
+   const dir=path.join(folder,'images');if(!fs.existsSync(dir))continue;
+   for(const file of fs.readdirSync(dir)){
+    const name='images/'+file;
+    if(permitted(name))files.set(name,{path:name,size:fs.statSync(path.join(dir,file)).size})
+   }
+  }
+  const start=Number(cursor)||0,list=[...files.values()];
+  return {items:list.slice(start,start+50),next:start+50<list.length?String(start+50):''}
+ },
  recoveries(){
   if(!fs.existsSync(recovery))return [];
   return fs.readdirSync(recovery).filter(name=>/^[a-f0-9-]+\.json$/.test(name)).map(name=>{

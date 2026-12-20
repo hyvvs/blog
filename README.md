@@ -7,7 +7,7 @@ A personal technical journal and portfolio for **hyvvs**. Projects, Writing, Stu
 Open your private Studio bookmark at `/studio/` on the protected Cloudflare Worker. Sign in with the approved Cloudflare account. The application allows one verified email through the Cloudflare identity provider for 24 hours. On a phone, **Posts +** opens the sidebar.
 
 1. Choose **Author profile** and enter the public byline, bio and up to six HTTPS links. Use **Upload photo** to frame your picture or **Adjust** to change the circle later. **Remove** restores initials. The site wordmark remains hyvvs. With automatic publishing enabled, **Save profile** commits the profile and photo even before your first article.
-2. Choose **+ New**, a collection and a date. Write Markdown. Choose a lead and use **+ Image** to see media between paragraphs as you type. Set the permanent link, image description, margin note and project links before the first save.
+2. Choose **+ New**, a collection and a date. Write Markdown. Choose a lead and use **+ Media** to see media between paragraphs as you type. Set the permanent link, image description, margin note and project links before the first save.
 3. **Save draft** keeps the entry in private storage. Save before closing the tab. **Preview** and **Phone width** show the article in the reader.
 4. Choose **Published** and **Publish**. Studio saves to R2, sends published Markdown and referenced media to GitHub and starts the Pages workflow. Check **GitHub status**. A commit means GitHub accepted the files. **Live on Pages** means the deployed revision matches. Reopen the status to refresh or use **Check Pages builds** to inspect the workflow.
 5. **Update live** keeps the saved slug. To withdraw a post choose **Draft → Unpublish**. **Delete post** removes the saved entry. Both remove formerly live writing from the next successful build. Previously public files remain in Git history, caches and any copies already made.
@@ -81,23 +81,28 @@ Studio saves an independent private recovery copy about two seconds after your l
 
 ## Choosing a lead
 
-Click **+ Lead image** next to the introduction. On a saved post, click its current thumbnail or label. Choose one option below. **Remove** returns the article to a text lead and keeps the file in your private media library.
+Click **+ Lead media** next to the introduction. On a saved post, click its current thumbnail or label. Choose one option below. **Remove** returns the article to a text lead and keeps the file in your private media library.
 
 | Option | Choose | Reader experience |
 | --- | --- | --- |
 | Image | JPEG, PNG, WebP or AVIF | The existing image treatment on the index, full colour and enlargement in the article. |
 | Animation | GIF, animated WebP, MP4 or WebM | Animated images play as supplied. Video loops muted and has a Play or Pause button in the article. |
 | 3D model | A single self-contained GLB | The model turns slowly. Drag to rotate, use − or + to zoom, or select Reset to return to the starting view. If the file contains animation clips, the first clip plays. |
-| Interactive | Standing waves, Torus knot, Neuron steering, Function graph, Pendulum or Lorenz attractor | Each figure has its own controls. |
+| Interactive simulation | Standing waves, Torus knot, Neuron steering, Pendulum or Lorenz attractor | Each figure has its own controls. |
+| Function graph | An equation such as `a*sin(x)` | An adjustable plot with a slider and point inspector. |
+| Custom interactive | A single offline HTML file | Run a custom experiment inside an isolated frame. |
+| Media library | Select an existing upload | Reuse a file in a new location. |
 
-1. Select the lead. **Interactive** needs no file. For a file, wait for the upload to finish. Studio accepts up to 15 MB per file. Smaller files load faster on phones.
-2. Open **Post link, image description & margin note** and add a short lead description and any credit. Explain what to look for in the introduction. Use **+ Image** in the writing toolbar to add any of the four types inside the article.
+1. Select the lead, try its preview and confirm. Built-in simulations and graphs need no file. Studio accepts packaged HTML up to 5 MB and other files up to 15 MB. Smaller files load faster on phones.
+2. Open **Post link, image description & margin note** and add a short lead description and any credit. Explain what to look for in the introduction. Use **+ Media** in the writing toolbar to add media inside the article.
 3. Choose **Preview**, then **Phone width**. Open a post to use its controls. The index and collection artwork still open the article. In a model or simulation, focus the canvas and use the arrow keys to rotate, + and − to zoom, Space to pause or play and Home to reset. Reduced motion starts videos and simulations paused. GIF and WebP playback is controlled by the browser.
 4. Save as a draft or publish as usual. To change a published lead, replace it and choose **Update live**. The article URL stays the same. A file shared by other public posts stays online until the last reference is withdrawn.
 
 ### Function graphs
 
-In either picker, choose **Interactive → Function graph**. Type the right side of the equation. For example, enter `sin(a*x)` and choose **Insert graph**. In the article, vary **a** with the slider from −5 to 5. Move the pointer across the curve, drag on a phone, or focus the plot and press the left and right arrow keys to inspect **x** and **y**. Use **+**, **−** and **Reset** to change the view.
+**Change a graph in place.** Select **Edit** below it or **Edit lead**. Change **Equation · y =** to redraw the live graph. **Description** sets its caption. Try the slider, then choose **Apply**. Use **Replace** to change the type of media.
+
+In either picker, choose **Function graph**. Type the right side of the equation. For example, enter `sin(a*x)` and choose **Insert graph**. In the article, vary **a** with the slider from −5 to 5. Move the pointer across the curve, drag on a phone, or focus the plot and press the left and right arrow keys to inspect **x** and **y**. Use **+**, **−** and **Reset** to change the view.
 
 Use explicit multiplication, as in `2*x`. Formulas support `x`, `a`, `pi`, `e`, parentheses, `+`, `-`, `*`, `/`, `^` and the functions `sin`, `cos`, `tan`, `sqrt`, `abs`, `log` (natural logarithm), `exp`, `atan`, `floor` and `ceil`. Angles are in radians. Limit each expression to 120 characters. The graph samples the function, so check sharp changes and discontinuities separately.
 
@@ -111,7 +116,7 @@ Try pairing `a*sin(x)` with `sin(a*x)`. Adjust each slider independently to comp
 
 ### Neuron steering
 
-In **+ Lead image** or **+ Image**, choose **Interactive → Neuron steering**. Drag or use the arrow keys to rotate the seven planes. **Step →** pauses the moving pulse and advances it one plane at a time. Select **Play** to resume. Reduced motion starts the diagram paused.
+In **+ Lead media** or **+ Media**, choose **Interactive simulation → Neuron steering**. Drag or use the arrow keys to rotate the seven planes. **Step →** pauses the moving pulse and advances it one plane at a time. Select **Play** to resume. Reduced motion starts the diagram paused.
 
 - **Steer** adds −1, 0 or +1 to one unit on the third plane. Select **0** for the baseline. Amber shows an increase and blue a decrease relative to the baseline.
 - **Output Δ** shows the final change at the ring on the last plane. **Reset** returns to the opening view and +1 edit. Each reader can explore independently.
@@ -126,12 +131,39 @@ For Markdown, set `interactive: steering` for the lead or put `![Neuron steering
 - **Reuse** — Choose **Markdown & backups → Uploaded media** to download a file, see its uses or reuse it as a lead. Choose **Insert figure** to place any supported upload inside the article. A private ZIP includes hosted uploads, even unused ones. On import, select the unused-files option if you want those too. Models and videos cannot travel inside a Markdown-only download. Use a ZIP to move the files.
 - **Privacy** — Publish only media you can share publicly. Git history retains previous uploads. Check videos and models for authoring metadata, audio and embedded resources before publishing.
 
+## Custom interactive HTML
+
+A custom interactive is a small webpage that runs inside a figure. Use it for an experiment that needs its own controls, drawing or logic. For an equation with one slider, use **Function graph** directly.
+
+### Make your first interactive
+
+1. Choose **+ New**, add a title and a couple of paragraphs, and keep **Draft** selected.
+2. Choose **+ Lead media** for the opening figure, or tap the **+** in a gap between paragraphs. **+ Media** in the toolbar also works at your cursor.
+3. Choose **Custom interactive → Copy ChatGPT prompt**. Paste it into ChatGPT, replace the three bracketed phrases with your topic, what to show and what readers should be able to change, then download the single HTML file.
+4. Choose **Choose HTML file**. Try the controls in the preview. **Choose another** replaces your selection. Closing this preview discards the selection without uploading it.
+5. Choose **Use as lead** or **Insert figure** to upload privately. Use **Edit lead** or **Edit** for a reader-friendly description. Save the draft, then check **Preview** at full and phone widths.
+6. When ready, choose **Published → Publish**. The public page includes the file and its source. Use **Restart** below the figure to reload just that instance.
+
+### Reuse and revise
+
+Choose **Media library** in either picker. Search by article, format such as HTML, or the name of the uploaded visualization. Select an item to try it, download the original or place it. A lead and multiple inline copies can share a file. Each copy has independent controls.
+
+To change the behavior, ask ChatGPT for a revised HTML file. Select **Edit → Replace → Custom interactive**, preview the replacement and confirm. The inline figure keeps its place and width. Other occurrences keep their previous file. Use **Edit → Duplicate** to make a new copy below a figure or its paired row. **Edit lead → Duplicate in article** places a copy at your writing cursor.
+
+### File checklist
+
+- Use a trusted, complete UTF-8 HTML document with inline JavaScript, CSS and assets. Aim for under 4 MB. The packaged limit is 5 MB. Use the built-in prompt for a responsive layout with keyboard, touch and reduced-motion support.
+- The display is an isolated frame. Use a self-contained file without CDNs, external images, requests, imports, frames, forms, storage or sign-in. A file that depends on a remote library may appear blank. Ask the creator to embed it or use plain JavaScript. No file checker can tell you whether code is trustworthy.
+- The figure has a landscape frame. Start at full width and check the smallest screen you expect. Use a single row for detailed controls. Readers’ changes are temporary. Figures can restart after scrolling far away or reopening an article. Include a short written explanation for print and readers who cannot run the figure.
+- Check the filename, source and all embedded data before publishing. Anyone can read a published visualization’s code. Leave out personal data, credentials and API keys. The image metadata cleaner does not process files embedded in HTML.
+- Studio stores the source inside a data file ending in `.viz.json`. Use a ZIP backup to carry the data with the Markdown. **Media library → Download** retrieves the HTML for editing. A shared upload stays public until its last live reference is withdrawn and Pages finishes deploying. Earlier versions remain in Git history.
+
 ## Seeing figures while you write
 
 **Write** shows a figure where it sits between your paragraphs. You can keep typing above or below it, drag a model, change a simulation or pause a video. These controls affect your current view only. Playing a video or turning a model leaves the post unchanged.
 
-1. Place your cursor between paragraphs and choose **+ Image**. Pick a file or a built-in simulation. Wait for the upload to finish, then continue writing below the figure.
-2. Click the description below a figure or choose **Edit**. Enter a description and choose **Apply**. For an image this becomes its alternative text. For a model, video or simulation it also appears as the caption.
+1. Place your cursor between paragraphs and choose **+ Media**. Pick a file or a built-in simulation. Wait for the upload to finish, then continue writing below the figure.
+2. Click the description below a figure or choose **Edit**. You can also **Duplicate**, **Replace** or change a graph’s equation here. Enter a description and choose **Apply**. For an image this becomes its alternative text. For a model, video or simulation it also appears as the caption.
 3. To remove an occurrence, choose **Edit → Remove figure**. The private upload and any other copies stay available. Undo with **Ctrl+Z** on Windows or **⌘Z** on Mac.
 4. Drag **Move** to rearrange figures in **Write**. Drop at another figure’s side to pair them. Drag a corner to resize one. To inspect the underlying text, choose **Markdown** in the toolbar. Choose **Show media** to return to the visual view.
 
@@ -141,7 +173,9 @@ Studio shows standalone figures in existing drafts automatically. Code samples a
 
 ### Rearranging figures
 
-1. In **Write**, press and hold **Move** beside the figure’s description. Drag up or down. With a mouse you can also drag a picture, animated image or video directly. Dragging inside a 3D model or simulation still rotates it.
+The thin white corners resize the figure. Dragging inside a visualization operates its controls. Use the separate **Move** handle to move the whole figure. If the menu offers no directions, add another paragraph first. The lead has a fixed position.
+
+1. In **Write**, click **Move** below a figure for a menu of directions. To drag instead, press and hold the dotted **Move** handle. Drag up or down. With a mouse you can also drag a picture, animated image or video directly. Dragging inside a 3D model or simulation still rotates it.
 2. Watch for the thin white line. It marks the new position between paragraphs or figures. Hold near the top or bottom of the writing area to scroll through a long article. Release at the line to drop. To cancel, press **Esc** or release outside the writing area.
 3. Choose **Preview** to check the order, then **Save draft** or **Update live**. Each move keeps the description and original file together. If you reuse a file, only the occurrence you moved changes position. The lead stays where it is.
 
@@ -151,7 +185,7 @@ Studio shows standalone figures in existing drafts automatically. Code samples a
 
 ### Placing figures side by side
 
-1. Insert two figures with **+ Image**. Drag **Move** from one to the left or right edge of the other. Release when you see a **vertical line** and **Place left** or **Place right**. A horizontal line puts the figure on its own row. On a computer you can also drag a picture, GIF or video directly. Use **Move** for models and simulations so dragging inside them still rotates the view.
+1. Insert two figures with **+ Media**. Drag **Move** from one to the left or right edge of the other. Release when you see a **vertical line** and **Place left** or **Place right**. A horizontal line puts the figure on its own row. On a computer you can also drag a picture, GIF or video directly. Use **Move** for models and simulations so dragging inside them still rotates the view.
 2. A new row starts at **50 / 50**. Drag the divider to give either side 30–70% of the space. Click it for an exact percentage or choose **Equal widths**. A corner changes just that figure’s size within its column. The divider changes both columns.
 3. Choose **Move → Swap sides** or drag one figure onto its partner. **Move → Separate figures** puts both back on their own rows. You can also drag just one out to a horizontal line. Removing a figure leaves the other one in place. Each keeps its description and individual size.
 4. Check **Preview** at full width and **Phone width** before saving. Choose **Save draft**, **Publish** or **Update live** as usual. Readers see the figures and their playback or model controls. The divider and editing handles stay in Write.
@@ -176,16 +210,19 @@ In **Markdown**, a custom size looks like `![Standing waves](simulation:wave){wi
 
 ## Adding media inside an article
 
-Place the cursor between paragraphs and click **+ Image** in the writing toolbar. The **Inline media** dialog uses the same four choices as the lead. Repeat as often as you need. Adding a figure leaves the lead unchanged.
+Place the cursor between paragraphs and click **+ Media** in the writing toolbar. You can also tap the **+** between two paragraphs. The **Inline media** dialog uses the same choices as the lead. Repeat as often as you need. Adding a figure leaves the lead unchanged.
 
 | Choice | What to do |
 | --- | --- |
 | Image | Choose a JPEG, PNG, WebP or AVIF. Choose **Edit** and replace “Describe the image” with a useful description. Readers can enlarge the image. |
 | Animation | Choose a GIF, animated WebP, MP4 or WebM. Video loops muted and has its own Play or Pause control. |
 | 3D model | Choose a self-contained GLB with embedded textures. Drag to turn it and use the zoom or reset buttons. |
-| Interactive | Choose a function graph or any of the five simulations. Each figure has independent controls. |
+| Interactive simulation | Choose one of five built-in simulations. Try the controls and choose **Insert figure**. |
+| Function graph | Enter an equation, check the live graph and choose **Insert graph**. |
+| Custom interactive | Select a self-contained HTML file, try it and choose **Insert figure**. |
+| Media library | Reuse a file without uploading it again. |
 
-To use the same upload twice, choose **Markdown & backups → Uploaded media → Insert figure** at the second position. Each copy can be controlled independently.
+To reuse an upload, choose **+ Media → Media library**, select the file and choose **Insert figure**. Each copy can be controlled independently.
 
 If the cursor is inside another image link, Studio places the new block after that link. If an earlier insertion split an image description, choose **Preview → Repair and preview** when offered. Check both figures in **Write**, then choose **Save draft**. You can also choose **Preview as written** to leave the text alone.
 
@@ -193,7 +230,7 @@ If the cursor is inside another image link, Studio places the new block after th
 
 **Preview** shows the current unsaved article. Check **Phone width** as well as full width. Scroll through long articles to load each figure. **Write** takes you back to the same draft. Wait for the upload to finish before previewing. If a file is missing, check its upload or insert it again from **Uploaded media**. If your sign-in has expired, sign in to Studio in another tab, then retry. Save your changes before refreshing.
 
-Studio sends the preview its fonts, styles, scripts and referenced uploads from the signed-in editor. Previewing a draft does not publish it. New uploads stay private until you publish. A file used by more than one live figure remains public until the last reference is removed and the deployment completes. A private backup includes uploaded files. A Markdown download contains their references only.
+Studio sends the preview its fonts, styles, scripts and referenced uploads from the signed-in editor. Previewing a draft does not publish it. New uploads stay private until you publish. A file used by more than one live figure remains public until the last reference is removed and the deployment completes. A private backup includes uploaded files, including custom interactive data. A Markdown download contains their references only.
 
 ## Connect GitHub once
 
@@ -209,7 +246,7 @@ If GitHub is unavailable, the private save survives. Use **Retry sync**. If the 
 
 - Save pending edits. **Markdown & backups → Uploaded media** lets you review, download and reuse uploads. **Private backup** contains saved posts, drafts, the profile, the profile photo, linked uploads and unused hosted uploads. Keep the ZIP encrypted outside this public repository. Remote HTTPS images are links. **Published ZIP** contains only the profile, due published posts and the local files they display.
 - **Import Markdown, ZIP or editor JSON** accepts a single Markdown file, a Studio ZIP or an earlier editor backup. ZIP imports skip existing slugs. Review the count and choose whether to include the profile and unused uploads. Profile changes can sync immediately. Entries arrive as drafts. Check the images and links before republishing. Import into a paused or clean Studio during disaster recovery. Compare existing GitHub content before resuming.
-- Uploads are limited to 15 MB each. ZIP imports allow 250 MB compressed, 300 MB expanded and 16 MB per file. Keep a second private copy of larger libraries. A ZIP excludes credentials, hosting configuration, Git sync state and the separate sample set. Preserve those assets separately. Keep the old source and storage until a validated restore and explicit retirement approval.
+- The packaged HTML limit is 5 MB. Other uploads are limited to 15 MB each. ZIP imports allow 250 MB compressed, 300 MB expanded and 16 MB per file. Keep a second private copy of larger libraries. A ZIP excludes credentials, hosting configuration, Git sync state and the separate sample set. Preserve those assets separately. Keep the old source and storage until a validated restore and explicit retirement approval.
 - For a full recovery preserve a private snapshot of the R2 bucket, including the Git sync ownership ledger, and the same Worker configuration. If access to the wrapping secret is lost, revoke the old App in GitHub, disconnect and register a new one. Do not copy identity or App records between accounts. Never share keys in chat, frontend code or Git.
 - Sign out via **How it works → Sign out of Studio**. [Access logout](https://developers.cloudflare.com/cloudflare-one/access-controls/access-settings/session-management/) revokes the Access session across applications. On shared machines also sign out of Cloudflare and GitHub. Enable [Cloudflare two-factor authentication](https://developers.cloudflare.com/fundamentals/user-profiles/2fa/) with a hardware key or passkey where supported. Register a second method and store both providers' recovery codes offline. Use provider account recovery if locked out. Do not open the Worker to the public to regain access.
 
@@ -288,7 +325,7 @@ The supported front matter is one field per line. Use JSON double quotes for mul
 
 ### Inline Markdown
 
-Use regular Markdown for images and GIFs. Studio writes standalone media blocks for videos, GLBs and built-in simulations. Use one block per paragraph or join two figures with the split marker described above. Only referenced uploads are included in publication. Code samples are ignored.
+Use regular Markdown for images and GIFs. Studio writes standalone media blocks for videos, GLBs, packaged HTML and built-in simulations. The custom visual uses `lead: "images/name.viz.json"` or `![Trace](media:images/name.viz.json)`. Upload through Studio so the file is validated and wrapped as data. Raw HTML is never served as an uploaded page. Use one block per paragraph or join two figures with the split marker described above. Only referenced uploads are included in publication. Code samples are ignored.
 
 ```markdown
 ![Bench photograph](images/bench.jpg)

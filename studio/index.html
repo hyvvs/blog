@@ -154,8 +154,8 @@ dialog{background:#101112;color:#f5f5f5;border:1px solid #414346;width:min(92%,5
 <label><span class="cap">Date</span><input id="date" type="date"></label>
 <label><span class="cap">Status</span><select id="status"><option>Draft</option><option>Published</option></select></label>
 </div>
-<div class="lead"><div><button id="attach" aria-label="Change lead image or media" aria-haspopup="dialog"></button><button id="remove">Remove</button></div><textarea id="intro" rows="3" placeholder="Optional introduction. Leave blank to use an excerpt." aria-label="Introduction" maxlength="350"></textarea></div>
-<div class="tabs"><button data-kind="h">Heading</button><button data-kind="b"><b>Bold</b></button><button data-kind="code">Code</button><button data-kind="table">Table</button><button id="reference">Note / Cite</button><button id="inside" aria-haspopup="dialog" title="Insert an image, animation, 3D model or simulation">+ Image</button><button hidden id="markup">Markdown</button><small>Markdown</small></div>
+<div class="lead"><div><button id="attach" aria-label="Change lead image or media" aria-haspopup="dialog"></button><button id="editLead" hidden>Edit lead</button><button id="remove">Remove</button></div><textarea id="intro" rows="3" placeholder="Optional introduction. Leave blank to use an excerpt." aria-label="Introduction" maxlength="350"></textarea></div>
+<div class="tabs"><button data-kind="h">Heading</button><button data-kind="b"><b>Bold</b></button><button data-kind="code">Code</button><button data-kind="table">Table</button><button id="reference">Note / Cite</button><button id="inside" aria-haspopup="dialog" title="Insert a file, simulation, graph or custom interactive">+ Media</button><button hidden id="markup">Markdown</button><small>Markdown</small></div>
 <div id="writing" hidden></div>
 <textarea id="bodyField" aria-label="Body in Markdown" spellcheck="false" placeholder="Start writing here…" rows="8"></textarea>
 <details id="extras"><summary>Post link, image description &amp; margin note</summary>

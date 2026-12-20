@@ -887,3 +887,58 @@ test('Private recovery stores incomplete edits separately and cannot publish or 
  assert.equal((await call('remove')).status,200);
  assert.equal((await call('get')).status,404);
 });
+
+const vizMime='application/vnd.after-hours.visual+json';
+const vizBytes=html=>JSON.stringify({name:'Test plot.html',format:'after-hours/1',html});
+const plotFile=vizBytes('<!doctype html><html><body><canvas></canvas><script>document.title="Plot";</script></body></html>');
+function uploadVisual(db,body,mime=vizMime){
+ return lib.handle(new Request('https://journal.test/api/upload',{method:'POST',headers:{Origin:'https://journal.test','X-After-Hours':'studio','Content-Type':mime},body}),db,true)
+}
+test('A visual is inert JSON at rest and does not become an image, portrait or page',async t=>{
+ const {db}=temporary(t);
+ const {path}=await (await uploadVisual(db,plotFile)).json();
+ assert.match(path,/^images\/test-plot-[\da-f-]+\.viz\.json$/);
+ assert.equal((await lib.handle(request(path),db,false)).status,404);
+ const file=await lib.handle(request(path),db,true);
+ assert.equal(file.headers.get('Content-Type'),'application/json');
+ assert.equal(file.headers.get('X-Content-Type-Options'),'nosniff');
+ assert.equal(await file.text(),plotFile);
+ assert.ok(db.media().items.some(x=>x.path===path));
+ assert.throws(()=>lib.applyAction(db.read(),{kind:'profile',revision:db.read().revision,avatar:path}));
+ assert.throws(()=>lib.validateEntry({...sample,image:path}));
+ assert.ok(!lib.isMedia('images/a.html'));assert.ok(!lib.isMedia('images/draft.json'))
+});
+test('Custom visual upload requires a complete offline package and has a separate size limit',async t=>{
+ const {db}=temporary(t);
+ for(const body of ['{}',vizBytes('Not a document'),vizBytes('<html><script src="library.js"></script></html>'),
+  vizBytes('<html><iframe></iframe></html>'),vizBytes('<html><link href="https://example.org/theme.css"></html>'),
+  vizBytes('<html>'+' '.repeat(5000000)+'</html>')])assert.equal((await uploadVisual(db,body)).status,400);
+ assert.equal((await uploadVisual(db,'<html></html>','text/html')).status,400);
+ assert.equal((await uploadVisual(db,vizBytes('<html><img src="data:image/png;base64,abc"></html>'))).status,200)
+});
+test('Custom figures share Markdown, media discovery, editor, preview and Pages paths',async t=>{
+ const {db}=temporary(t),asset='images/waves.viz.json';
+ const row='![Figure A](media:'+asset+'){width=60%} {split=40} ![Graph](simulation:graph:a*x)';
+ const body=['Two modes',row,'~~~md\n![Code](media:images/unused.viz.json)\n~~~','![Bad](media:images/page.html)'].join('\n\n');
+ const p={...sample,draft:false,image:'',asset,body};
+ const q=lib.parsePost(lib.writePost(p),'a-note.md');
+ const data=lib.transform({entries:[q]},'/blog/');
+ const article=data.posts[0];
+ assert.equal(article.lead.kind,'html');assert.equal(article.lead.src,'/blog/'+asset);
+ assert.deepEqual(article.figures.map(f=>f.kind),['html','graph:a*x']);
+ assert.deepEqual(writerTools().scan(body).map(f=>[f.kind,f.width]),[['html',60],['graph:a*x',null]]);
+ assert.deepEqual([...lib.postImages(p)],[asset]);
+ assert.equal(lib.publicImages({entries:[{...q,draft:true}]}).size,0);
+ const preview=await (await lib.handle(request('api/preview',p),db,true)).text();
+ assert.match(preview,/allow-scripts/);assert.match(preview,/connect-src 'none'/);assert.match(preview,/frame-src /);
+ assert.doesNotMatch(preview,/allow-same-origin/);assert.ok(preview.includes('/'+asset))
+});
+test('Withdrawing a custom lead retains shared inline data until its last reference is removed',async()=>{
+ const asset='images/reuse.viz.json',git=gitMock(),db={get:()=>Buffer.from(plotFile)};
+ const one={...sample,asset,image:'',draft:false};
+ const two={...one,asset:'',slug:'reuse',body:'![Plot](media:'+asset+')'};
+ const save=(posts,prev={})=>lib.publishTree({author:'A',posts:Object.fromEntries(posts.map(p=>[p.slug,lib.writePost(p)]))},db,prev,git.api,()=>{});
+ const a=await save([one,two]);assert.ok(git.remote.has('content/'+asset));
+ const b=await save([two],a.owned);assert.ok(git.remote.has('content/'+asset));
+ await save([{...two,draft:true}],b.owned);assert.ok(!git.remote.has('content/'+asset))
+});

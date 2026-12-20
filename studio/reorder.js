@@ -178,7 +178,7 @@ function figureMover(view,parent,current,columns){
   const grip=document.createElement('button');
   grip.className='moveFigure';grip.textContent='Move';
   grip.setAttribute('aria-label','Move figure');grip.setAttribute('aria-haspopup','dialog');
-  grip.title='Drag to move or pair · Click for options · Arrow keys to move';
+  grip.title='Drag to a white line, drag to a side to pair, or click for move options';
   grip.onpointerdown=e=>begin(e,box,true);
   // A browser may suppress the click immediately after a canvas gesture.
   // Handle touch taps at pointer release and suppress their synthetic click.

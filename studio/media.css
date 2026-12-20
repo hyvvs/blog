@@ -1,0 +1,41 @@
+/* Keep editor-only controls in the B2.2 margin and caption. */
+#editLead{display:inline-block;font:11px Mono;color:#ddd;margin:7px 10px 0 0}
+#editLead+#remove{display:inline-block}
+#writing .mediaGap{position:absolute;transform:translateX(-29px);width:24px;height:26px;padding:0;text-align:center;cursor:pointer;font:18px/1 Mono;color:#8a8d91;user-select:none;touch-action:manipulation}
+#writing .cm-line:hover .mediaGap,#writing .mediaGap:focus-visible,#writing .mediaGap:hover{background:#eee;color:#090909}
+.writeMedia figcaption button.moveFigure{border:1px solid #494b4e;padding:5px 9px;min-height:30px;color:#eee;white-space:nowrap;touch-action:none}
+.writeMedia figcaption button.moveFigure:is(:focus-visible,:hover),.writeMedia.moving .moveFigure{color:#090909;background:#eee;border-color:#eee;cursor:grab}
+.writeMedia figcaption button.moveFigure:before{width:9px;height:14px}
+.writeMedia figcaption button:first-child{min-width:0}
+.movingFigure iframe,.figureFrame.resizing iframe,.pairGrid:has(.adjusting) iframe{pointer-events:none}
+#modal{max-height:92svh;overscroll-behavior:contain}
+#modal .leadChoice span{overflow-wrap:anywhere;min-width:0}
+#modal .leadChoice small{flex-shrink:0;max-width:49%;overflow-wrap:anywhere}
+#modal .leadChoice{padding:13px 8px;text-align:left}
+#modal #buttons{gap:8px}
+#modal #buttons button{padding:10px 13px}
+#mediaDemo{margin:18px auto 8px}
+#mediaDemo:empty,#graphError:empty{display:none}
+#mediaDemo .inlineStage,#mediaDemo img{width:var(--demo-width,100%);margin-inline:auto}
+#mediaDemo .inlineStage{max-height:36svh}
+#mediaDemo img{display:block;height:auto;max-height:33svh;object-fit:contain}
+#mediaDemo .inlineControls{justify-content:center}
+#mediaDemo .inlineControls button{overflow-wrap:anywhere}
+#mediaDemo .inlineControls output{white-space:normal}
+#mediaDemo .mediaError,#mediaError,#graphError{color:#ffbda8}
+#visualPrompt{font:13px/1.5 Mono;width:100%;resize:vertical;margin-bottom:12px}
+#findUpload{margin:16px 0}
+#uploadList{max-height:48svh;overflow:auto;scrollbar-width:thin}
+#uploadList:empty{display:none}
+#msg p{overflow-wrap:anywhere}
+@media(max-width:1000px){#writing .mediaGap{transform:translateX(-21px)}}
+@media(max-width:600px){
+ #modal{padding:18px}
+ #modal h2{font-size:24px}
+ #modal .leadChoice{font-size:16px;padding:12px 4px}
+ #modal .leadChoice small{font-size:9px}
+ #modal #buttons button{padding:9px 10px}
+ #writing .mediaGap{transform:translateX(-14px);width:26px;height:26px}
+ .writeMedia figcaption{flex-wrap:wrap;gap:4px 10px}
+ .writeMedia figcaption button.moveFigure{min-height:36px}
+}

@@ -13,14 +13,17 @@ function figureParagraph(block){
 
 // Pair only two complete supported figures in a single paragraph. The marker
 // is plain text in other Markdown readers and carries the left column share.
+function assetKind(path){
+ return /\.viz\.json$/i.test(path)?'html':/\.glb$/i.test(path)?'model':'video'
+}
 function figureSource(href){
   let kind,src='';
   if(href==='simulation:wave')kind='wave';
   else if(href==='simulation:knot')kind='knot';
   else if(href==='simulation:steering')kind='steering';
   else if(href.startsWith('simulation:')&&experimentOf(href.slice(11)))kind=experimentOf(href.slice(11));
-  else if(/^media:images\/[\w.-]+\.(glb|mp4|webm)$/i.test(href)){
-   kind=/\.glb$/i.test(href)?'model':'video';src='/'+href.slice(6)
+  else if(/^media:images\/[\w.-]+\.(glb|mp4|webm|viz\.json)$/i.test(href)){
+   kind=assetKind(href);src='/'+href.slice(6)
   }else if(/^images\/[\w.-]+\.(avif|gif|png|jpe?g|webp)$/i.test(href)){
    kind='image';src='/'+href
   }else if(/^https:\/\//.test(href)||/^\/samples\/[a-z0-9-]+\.jpg$/.test(href)){
