@@ -1130,3 +1130,50 @@ test('Publication removes withdrawn posts and only their exclusive files, with n
  assert.ok(!git.remote.has('content/images/test.png'));assert.ok(git.remote.has('content/.studio-published'));
  update({kind:'restore',slug:'other'});assert.equal((await sync(last.owned)).changed,false)
 });
+
+test('All posts uses lazy cover images and observes only missing or unavailable thumbnails',()=>{
+ const observed=new Set();
+ class Near{
+  observe(el){observed.add(el)}
+  disconnect(){observed.clear()}
+ }
+ const box=()=>({
+  isConnected:true,setAttribute(){},
+  append(child){this.child=child},
+  replaceChildren(child){this.child=child}
+ });
+ const feed=new Function('Image','IntersectionObserver','ResizeObserver','document',
+  read('theme/archive.js')+';return archiveThumbnails("/blog/")'
+ )(class {},Near,class {},{createElement:box});
+ const photo=box(),html=box(),wave=box(),empty=box();
+ const lead={kind:'html',src:'/blog/images/scene.viz.json'};
+ feed.add(photo,{},'/blog/images/original.webp');
+ feed.add(html,{lead,poster:'/blog/assets/previews/scene.webp'});
+ feed.add(empty,{});
+ assert.equal(photo.child.src,'/blog/images/original.webp');
+ assert.equal(html.child.src,'/blog/assets/previews/scene.webp');
+ assert.equal(html.child.loading,'lazy');
+ assert.equal(html.child.alt,'');
+ assert.equal(empty.textContent,'“ ”');
+ assert.equal(observed.size,0);
+ html.child.onerror();
+ feed.add(wave,{id:'wave'});
+ assert.equal(html.child.className,'archiveView');
+ assert.deepEqual([...observed],[html.child,wave.child]);
+ feed.reset();
+ assert.equal(observed.size,0)
+});
+
+test('Cover capture retries blank frames and keeps black and white intact on fine diagrams',()=>{
+ const data=new Uint8ClampedArray(352*200*4);
+ const ctx={fillRect(){},drawImage(){},getImageData(){return {data}},putImageData(){}};
+ const tile={getContext:()=>ctx};
+ const still=new Function('document',read('theme/archive.js')+';return archiveStill')({createElement:()=>tile});
+ assert.equal(still({}),null);
+ data.set([255,255,255,255,65,65,65,255,0,0,0,255]);
+ assert.equal(still({}),tile);
+ assert.deepEqual([tile.width,tile.height],[352,200]);
+ assert.equal(data[0],255);assert.equal(data[8],0);
+ assert.ok(data[4]>65&&data[4]<255);
+ assert.equal(data[7],255)
+});

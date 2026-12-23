@@ -111,6 +111,8 @@ Studio saves an independent private recovery copy about two seconds after your l
 
 ## Choosing a lead
 
+**All posts** shows the whole cover in the same space as a photo. When you publish, the site takes a still of each video, model, simulation, graph or custom HTML cover. Leave the first view of a custom visual ready to display without a click. Readers can click or tap anywhere on the row to open the interactive article. Photos and animated image files keep their original treatment.
+
 Click **+ Lead media** next to the introduction. On a saved post, click its current thumbnail or label. Choose one option below. **Remove** returns the article to a text lead and keeps the file in your private media library.
 
 | Option | Choose | Reader experience |
@@ -361,7 +363,9 @@ A small personal site can fit the [Workers free allowance](https://developers.cl
 
 ## Local development and manual publishing
 
-Use Node.js 22 or newer. There are no package installation steps.
+Use Node.js 22 or newer. Local development works without installing packages.
+
+GitHub Pages prepares lightweight archive thumbnails automatically. To reproduce that step locally with Chrome installed, run `npm ci --prefix scripts/posters --ignore-scripts` and set `ARCHIVE_PREVIEWS=1` for `npm run build`. Only published covers are captured. If a thumbnail is missing, the reader renders the cover as its row approaches the screen. Studio and local development use this same fallback.
 
 ```sh
 git clone https://github.com/hyvvs/blog.git

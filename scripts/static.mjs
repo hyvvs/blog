@@ -21,6 +21,10 @@ for(const name of e.publicImages(library)){
  if(/\.(?:glb|webm|mp4|viz\.json)$/i.test(name))e.validateMedia(name.split('.').pop().toLowerCase(),bytes.buffer.slice(bytes.byteOffset,bytes.byteOffset+bytes.byteLength));
  emit(name,bytes);
 }
+if(process.env.ARCHIVE_PREVIEWS==='1'){
+ const {buildPosters}=await import('./posters/render.mjs');
+ await buildPosters(d,output,emit)
+}
 const paths=new Set(['',...d.posts.flatMap(p=>['posts/'+p.slug+'/','collections/'+p.label.toLowerCase()+'/'])]);
 for(const route of paths)emit(route+'index.html',e.page(d,route,url.href));
 emit('feed.xml',e.rss(d,url.href));

@@ -22,8 +22,13 @@ jobs:
         with:
           node-version: 22
       - run: npm test
+      - name: Prepare archive thumbnails
+        id: posters
+        continue-on-error: true
+        run: npm ci --prefix scripts/posters --ignore-scripts --no-audit --no-fund --fetch-retries=1
       - run: npm run build
         env:
+          ARCHIVE_PREVIEWS: ${{ steps.posters.outcome == 'success' && '1' || '0' }}
           BLOG_URL: ${{ vars.BLOG_URL }}
       - id: articles
         run: |

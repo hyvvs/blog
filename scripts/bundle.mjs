@@ -18,7 +18,7 @@ export function bundle(embedded=false){
  const frame=read('theme/visual-frame.js').replace("'@@focus@@'",()=>JSON.stringify(focus));
  const waves=read('theme/waves.js');
  files['assets/leads.js'].text=read('theme/visual.js')+'\n'+frame+'\n'+read('theme/equations.js')+'\n'+read('theme/experiments.js')+'\n'+read('theme/steering.js')+'\n'+files['assets/leads.js'].text;
- files['assets/app.js'].text=waves+'\n'+files['assets/app.js'].text+'\n'+read('theme/reading.js')+'\nstartReader();';
+ files['assets/app.js'].text=waves+'\n'+read('theme/archive.js')+'\n'+files['assets/app.js'].text+'\n'+read('theme/reading.js')+'\nstartReader();';
  const writer=['vendor/codemirror.js','vendor/marked.min.js','theme/waves.js','theme/visual.js','theme/visual-frame.js','theme/steering.js','theme/experiments.js','theme/leads.js','studio/figure-size.js','studio/figures.js','studio/reorder.js','studio/pairs.js','studio/resize.js','studio/writer.js'].map(file=>file==='theme/visual-frame.js'?frame:read(file)).join('\n;\n');
  const samples=JSON.parse(read('examples/posts.json'));
  for(const p of samples){

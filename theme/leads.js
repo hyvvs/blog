@@ -262,7 +262,7 @@ function createLead(p,base,reduced,figure=null,state={},host=null){
    }
    e.preventDefault();draw()
   };
-  frame=requestAnimationFrame(tick)
+  if(!state.thumbnail)frame=requestAnimationFrame(tick)
  }
  function motion(e){if(pause&&e.matches&&!paused)toggle()}
  reduced.addEventListener?.('change',motion,{signal});
