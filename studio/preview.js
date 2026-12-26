@@ -15,8 +15,11 @@ function previewReader(origin,start){
  const template=document.createElement('template');template.innerHTML=p.html;
  for(const img of template.content.querySelectorAll('img'))collect(img.getAttribute('src'),url=>img.src=url);
  const pair=new MessageChannel(),port=pair.port1;
+ let started=false;
  port.onmessage=({data:files})=>{
-  port.close();
+  if(files==='dark'||files==='light'){document.documentElement.dataset.theme=files;return}
+  if(started||!(files instanceof Map))return;
+  started=true;
   for(const [path,setters] of sources){
    const file=files.get(path);
    const src=file?URL.createObjectURL(file):'data:,';

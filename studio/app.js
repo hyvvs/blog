@@ -237,6 +237,12 @@ async function preview(repair=true){
    if(event.source!==frame.contentWindow||event.origin!=='null'||event.data?.previewID!==id||event.ports.length!==1)return;
    window.removeEventListener('message',connect);clearTimeout(timer);
    const port=event.ports[0],files=new Map(),pending=[...new Set(event.data.paths)];
+   // Only the authenticated preview port receives updates. Keep the current
+   // document, scroll position and any running interactive figures intact.
+   const syncTheme=()=>port.postMessage(document.documentElement.dataset.theme);
+   signal.addEventListener('abort',()=>port.close(),{once:true});
+   window.addEventListener('appearancechange',syncTheme,{signal});
+   syncTheme();
    const media=/^\/(?:images\/[\w.-]+\.(?:avif|gif|png|jpe?g|webp|mp4|webm|glb|viz\.json)|samples\/[a-z0-9-]+\.jpg)$/i;
    let missing=0;
    async function fetchNext(){
@@ -256,10 +262,10 @@ async function preview(repair=true){
     port.postMessage(files);
     if(missing)toast('Some media could not load. Check the file references and your sign-in.')
    }
-   port.close()
   }
   window.addEventListener('message',connect,{signal});
-  frame.srcdoc=html;
+  frame.srcdoc=document.documentElement.dataset.theme==='light'
+   ?html.replace('data-theme="dark"','data-theme="light"'):html;
   $('viewer').hidden=false;$('workspace').hidden=true;$('write').classList.remove('on');$('view').classList.add('on');
  }catch(e){if(!signal.aborted)trouble(e)}
  finally{if(!signal.aborted)$('view').disabled=false}

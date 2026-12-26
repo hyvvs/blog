@@ -1177,3 +1177,44 @@ test('Cover capture retries blank frames and keeps black and white intact on fin
  assert.ok(data[4]>65&&data[4]<255);
  assert.equal(data[7],255)
 });
+
+test('Appearance restores before paint, responds to other tabs and works with storage blocked',()=>{
+ const init=new Function('document','window','localStorage',read('theme/appearance.js'));
+ const listeners={},root={dataset:{}},btn={
+  hidden:true,setAttribute(key,v){this[key]=v},addEventListener(key,fn){listeners[key]=fn}
+ };
+ const env={documentElement:root,getElementById:()=>btn,addEventListener:btn.addEventListener,dispatchEvent(){}};
+ let value='light';
+ init(env,env,{getItem:()=>value,setItem:(key,v)=>{value=v}});
+ assert.equal(root.dataset.theme,'light');
+ listeners.DOMContentLoaded();
+ assert.equal(btn['aria-label'],'Switch to dark mode');
+ listeners.click();
+ assert.equal(value,'dark');
+ assert.equal(btn['aria-label'],'Switch to light mode');
+ value='light';listeners.storage({key:'after-hours:theme'});
+ assert.equal(root.dataset.theme,'light');
+ value='invalid';listeners.pageshow({persisted:true});
+ assert.equal(root.dataset.theme,'dark');
+ const blocked=()=>{throw Error('Storage disabled')};
+ init(env,env,{getItem:blocked,setItem:blocked});
+ listeners.DOMContentLoaded();listeners.click();
+ assert.equal(root.dataset.theme,'light')
+});
+
+test('All reader routes and Studio offer one appearance switch and Preview follows Studio',async t=>{
+ const {db}=temporary(t),url='https://journal.test/blog/';
+ const entry={...sample,draft:false};
+ const site=lib.transform({entries:[entry]},'/blog/');
+ const empty=lib.transform({entries:[]},'/blog/');
+ const editor=await (await lib.handle(request('studio/'),db,true)).text();
+ for(const html of [editor,lib.page(empty,'',url),...['','collections/projects/','posts/a-note/'].map(path=>lib.page(site,path,url))]){
+  assert.equal(html.split('id="appearance"').length,2);
+  assert.ok(html.includes('after-hours:theme'));
+  assert.ok(!html.includes('@@appearance@@'))
+ }
+ const preview=await (await lib.handle(request('api/preview',sample),db,true)).text();
+ assert.match(preview,/data-theme="dark"/);
+ assert.ok(!preview.includes('id="appearance"'));
+ assert.ok(!preview.includes('after-hours:theme'))
+});

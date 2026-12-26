@@ -4,6 +4,8 @@ A personal technical journal and portfolio for **hyvvs**. Projects, Writing, Stu
 
 ## Daily use
 
+**Light and dark modes.** Choose the sun in the header to switch to light mode. Choose the moon to return to dark mode. Dark is the default. The public journal and private Studio each remember your choice in that browser when local storage is available. Studio’s switch also updates an open Preview, including at phone width. Changing modes leaves drafts, the published page and other readers’ preferences alone. Photographs, models and custom artwork keep their own colours.
+
 Open your private Studio bookmark at `/studio/` on the protected Cloudflare Worker. Sign in with the approved Cloudflare account. The application allows one verified email through the Cloudflare identity provider for 24 hours. On a phone, **Posts +** opens the sidebar.
 
 1. Choose **Author profile** and enter the public byline, bio and up to six HTTPS links. Use **Upload photo** to frame your picture or **Adjust** to change the circle later. **Remove** restores initials. The site wordmark remains hyvvs. With automatic publishing enabled, **Save profile** commits the profile and photo even before your first article.

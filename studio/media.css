@@ -1,10 +1,10 @@
 /* Keep editor-only controls in the B2.2 margin and caption. */
-#editLead{display:inline-block;font:11px Mono;color:#ddd;margin:7px 10px 0 0}
+#editLead{display:inline-block;font:11px Mono;color:var(--text,#ddd);margin:7px 10px 0 0}
 #editLead+#remove{display:inline-block}
-#writing .mediaGap{position:absolute;transform:translateX(-29px);width:24px;height:26px;padding:0;text-align:center;cursor:pointer;font:18px/1 Mono;color:#8a8d91;user-select:none;touch-action:manipulation}
-#writing .cm-line:hover .mediaGap,#writing .mediaGap:focus-visible,#writing .mediaGap:hover{background:#eee;color:#090909}
-.writeMedia figcaption button.moveFigure{border:1px solid #494b4e;padding:5px 9px;min-height:30px;color:#eee;white-space:nowrap;touch-action:none}
-.writeMedia figcaption button.moveFigure:is(:focus-visible,:hover),.writeMedia.moving .moveFigure{color:#090909;background:#eee;border-color:#eee;cursor:grab}
+#writing .mediaGap{position:absolute;transform:translateX(-29px);width:24px;height:26px;padding:0;text-align:center;cursor:pointer;font:18px/1 Mono;color:var(--subtle,#8a8d91);user-select:none;touch-action:manipulation}
+#writing .cm-line:hover .mediaGap,#writing .mediaGap:focus-visible,#writing .mediaGap:hover{background:var(--ink,#eee);color:var(--on-selected,#090909)}
+.writeMedia figcaption button.moveFigure{border:1px solid var(--edge,#494b4e);padding:5px 9px;min-height:30px;color:var(--ink,#eee);white-space:nowrap;touch-action:none}
+.writeMedia figcaption button.moveFigure:is(:focus-visible,:hover),.writeMedia.moving .moveFigure{color:var(--on-selected,#090909);background:var(--ink,#eee);border-color:var(--ink,#eee);cursor:grab}
 .writeMedia figcaption button.moveFigure:before{width:9px;height:14px}
 .writeMedia figcaption button:first-child{min-width:0}
 .movingFigure iframe,.figureFrame.resizing iframe,.pairGrid:has(.adjusting) iframe{pointer-events:none}
@@ -22,7 +22,7 @@
 #mediaDemo .inlineControls{justify-content:center}
 #mediaDemo .inlineControls button{overflow-wrap:anywhere}
 #mediaDemo .inlineControls output{white-space:normal}
-#mediaDemo .mediaError,#mediaError,#graphError{color:#ffbda8}
+#mediaDemo .mediaError,#mediaError,#graphError{color:var(--error,#ffbda8)}
 #visualPrompt{font:13px/1.5 Mono;width:100%;resize:vertical;margin-bottom:12px}
 #findUpload{margin:16px 0}
 #uploadList{max-height:48svh;overflow:auto;scrollbar-width:thin}
@@ -46,21 +46,21 @@
 .vizBar,.vizRow{display:flex;align-items:center;justify-content:space-between;gap:12px}
 .vizBar{margin:15px 0;flex-wrap:wrap;font-size:14px}
 .vizBar button{padding:9px 12px}
-.vizBar #vizReset{font:12px Mono;color:#ccc;padding:6px 0}
+.vizBar #vizReset{font:12px Mono;color:var(--quiet,#ccc);padding:6px 0}
 #findViz{flex:1 1 45%}
 #vizFilter{width:37%;text-overflow:ellipsis}
 #vizList{max-height:46svh;overflow:auto;scrollbar-width:thin}
 .vizRow{border-top:1px solid var(--hair);gap:0}
 .vizOpen{padding:12px 6px;min-width:0;flex:1;overflow-wrap:anywhere;letter-spacing:-.02em;font-size:18px}
-.vizOpen small{display:block;color:#a6a8ad;font:12px/1.35 Mono;text-transform:none;letter-spacing:0;margin-top:4px}
-.vizStar{font:21px/1 sans-serif;align-self:stretch;width:44px;text-align:center;color:#aaa}
-.vizStar[aria-pressed=true]{color:#fff}
+.vizOpen small{display:block;color:var(--quiet,#a6a8ad);font:12px/1.35 Mono;text-transform:none;letter-spacing:0;margin-top:4px}
+.vizStar{font:21px/1 sans-serif;align-self:stretch;width:44px;text-align:center;color:var(--quiet,#aaa)}
+.vizStar[aria-pressed=true]{color:var(--ink,#fff)}
 #vizFields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 22px}
 #vizFields label{margin:0;display:flex;flex-direction:column;justify-content:space-between;gap:3px;min-width:0;font-size:14px;overflow-wrap:anywhere}
-#vizFields output{float:right;padding-left:4px;font:13px Mono;color:#ccc}
-#vizFields :is(input,select){padding:3px 0;min-height:32px;accent-color:#eee;cursor:pointer;margin:0}
+#vizFields output{float:right;padding-left:4px;font:13px Mono;color:var(--quiet,#ccc)}
+#vizFields :is(input,select){padding:3px 0;min-height:32px;accent-color:var(--ink,#eee);cursor:pointer;margin:0}
 #vizFields :is([type=color],[type=range]){border:0}
-#vizFields [type=checkbox],#vizFav{width:18px;accent-color:#eee}
+#vizFields [type=checkbox],#vizFav{width:18px;accent-color:var(--ink,#eee)}
 #vizDetails{font-size:14px;padding-block:12px}
 #vizDetails summary{cursor:pointer}
 #vizDetails label{margin:10px 0}

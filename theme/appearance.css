@@ -1,0 +1,33 @@
+/* Shared between the journal, Writing Studio and its sandboxed preview.
+   The original dark colours remain the defaults in each component. */
+:root[data-theme=light]{
+ color-scheme:light;
+ --paper:#f8f8f5;
+ --surface:#fff;
+ --panel:#f0f0ec;
+ --hover:#e9e9e5;
+ --ink:#151616;
+ --text:#303231;
+ --quiet:#535653;
+ --subtle:#636562;
+ --rule:#c9cbc6;
+ --edge:#979a95;
+ --focus:#175a8a;
+ --shade:#11141166;
+ --selected:#1a1b1b;
+ --on-selected:#fafaf7;
+ --caution:#824500;
+ --error:#97351b;
+ --success:#347049;
+ accent-color:var(--ink)
+}
+:root[data-theme=light] .star{filter:invert(1);mix-blend-mode:multiply}
+#appearance{
+ flex:none;display:grid;place-items:center;
+ width:40px;height:40px;padding:0;
+ color:inherit;line-height:1;cursor:pointer
+}
+#appearance:hover{color:var(--quiet,#b5b6b5);background:transparent}
+#appearance .moon,[data-theme=light] #appearance .sun{display:none}
+[data-theme=light] #appearance .moon{display:block}
+@media print{#appearance{display:none}}
