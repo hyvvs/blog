@@ -195,7 +195,7 @@ All five scenes let you set the speed, starting zoom and whether they start paus
 
 1. Start a draft. Pick **Interactive → ChatGPT prompt** in the lead or inline picker. Click **Copy ChatGPT prompt**. Replace the three bracketed phrases with the topic, what to show and what the reader can change.
 2. Ask ChatGPT for one downloadable HTML file. The prompt asks for minimal controls and editable starting settings. The finished figure runs independently of ChatGPT.
-3. Choose **Interactive → Upload HTML → Choose HTML file**. Test the figure and the starting settings. Use **Choose another** if it needs work. Closing the preview before saving or inserting leaves that file on your computer.
+3. Choose **Interactive → Upload HTML → Choose HTML file**. Compare both live previews, try the controls and adjust the starting settings. Use **Choose another** if it needs work. Closing the preview before saving or inserting leaves that file on your computer.
 4. Insert the figure, give it a description and save the draft. Check **Preview** at full and phone widths. When you are ready, choose **Published → Publish**.
 
 ### Choosing reader controls
@@ -212,9 +212,19 @@ For custom authors, put `data-after-hours-modes="1"` on the opening `<html>` tag
 
 The sun and moon switch changes covers, inline figures, the media picker, Preview and All posts. Models keep their materials and lighting. Built-in scenes use darker marks on light paper. Changing the theme does not restart a mounted figure.
 
-Studio automatically adjusts older dark HTML diagrams for light backgrounds. It leaves the original file alone. Check both modes if the file draws an opaque background, includes a photograph or uses colour as a measurement. Automatic contrast can change the appearance of colours.
+In **Interactive**, open an HTML file or choose **Upload HTML**. Studio runs two independent previews side by side, stacked on phones. You can try different controls in each. Changing **Starting settings** or choosing **Test again** restarts both previews. The comparison does not change your Studio theme or publish anything.
 
-For precise control, the **ChatGPT prompt** now requests both palettes. Put `data-after-hours-theme="1"` on the opening `<html>` tag to take charge of the colours. Use `html[data-ah-theme="light"]` for CSS and redraw a canvas on the `after-hours-theme` window event, even when paused. Use a white or transparent light background so the page colour shows through.
+| Label | What to check |
+| --- | --- |
+| **Native themes** | The file declares its own dark and light palettes. Check text, lines and buttons in both. The neuron steering diagram has separate **Increase** and **Decrease** colours for each palette. |
+| **Automatic theme** | Studio adjusts older dark diagrams for light paper without rewriting the file. Check any colours used as measurements. |
+| **Original colours** | Studio detected embedded media and skips automatic recolouring. A dark background may remain. Ask for native themes if needed. |
+
+**Rendered** means the initial check found content. Studio flags script errors, possible blank canvases, mismatched backgrounds and checks that time out. These checks are advisory. A slow animation or a 3D canvas can need a manual check, and Studio cannot judge every label or interaction. Inspect both previews before inserting. Use **Test again** to restart. For a problem file, send the HTML and the warning to ChatGPT with the **ChatGPT prompt** and choose the revised file. In article **Preview**, switch themes while paused and try phone width too.
+
+The checks apply only to custom HTML. Regular images, portraits, GIFs and videos keep the same colours and existing thumbnail styling. The Studio checker returns a short status from each isolated preview. It sends no image samples to the editor. The file itself controls any photos it draws into a canvas, so inspect those in both modes.
+
+For precise control, the **ChatGPT prompt** now requests both palettes. Put `data-after-hours-theme="1"` on the opening `<html>` tag to take charge of the colours. Use `html[data-ah-theme="light"]` for CSS and redraw a canvas on the `after-hours-theme` window event, even when paused. Use a white or transparent light background so the page colour shows through. For files with embedded media use the light paper colour `#f8f8f5` directly and keep the media unfiltered.
 
 ```js
 function repaint() {

@@ -34,6 +34,39 @@ test('switching article and cover only remounts mode-aware HTML and keeps it iso
   controller.abort();api.reset();assert.equal(frames.length,opt?3:1)
  }
 });
+
+test('HTML theme declarations only count on the root and media opt out of blanket filters',()=>{
+ const theme=new Function(read('theme/visual-frame.js')+';return visualTheme')();
+ const attr='data-after-hours-theme="1"';
+ assert.deepEqual(theme('<!doctype html><!-- title --><html '+attr+'>'),{native:true,media:false});
+ for(const input of ['<html><body '+attr+'>','<!-- <html '+attr+'> --><html>','<html data-after-hours-theme="2">'])
+  assert.equal(theme(input).native,false);
+ for(const tag of ['<img src="data:image/jpeg;base64,abc">','<video>','<image href="data:image/gif;base64,abc"/>','new Image()','url(data:image/webp;base64,abc)'])
+  assert.equal(theme('<html>'+tag+'</html>').media,true);
+ const prompt=new Function(read('studio/interactives.js')+';return modePrompt()')();
+ for(const word of ['#f8f8f5','#151616','4.5:1','3:1','GIFs','data-after-hours-theme'])assert.ok(prompt.includes(word));
+ const style={},doc={head:{append(){}},createElement:()=>style,documentElement:{dataset:{}},body:{}};
+ const handlers={};
+ const start=new Function('document','addEventListener',read('theme/visual-frame.js')+';return visualAppearance')(doc,(key,fn)=>handlers[key]=fn);
+ start('light',true);handlers.DOMContentLoaded();assert.equal(style.textContent,'')
+});
+test('Studio checks use isolated previews and relay one fixed status only from the actual child',()=>{
+ const child={},log=[],listeners=new Map();
+ const relay=new Function('parent','frames','addEventListener','removeEventListener',
+  read('studio/theme-check.js')+';return relayArtworkCheck')({postMessage:value=>log.push(value)},[child],
+   (key,fn)=>listeners.set(key,fn),key=>listeners.delete(key));
+ relay();
+ const tell=(source,data)=>listeners.get('message')?.({source,data});
+ tell({},'art:ready');tell(child,{});tell(child,'art:ready <markup>');tell(child,'ah:dark');
+ assert.deepEqual(log,[]);tell(child,'art:blank');tell(child,'art:ready');assert.deepEqual(log,['art:blank']);
+ const createElement=()=>({setAttribute(){},get outerHTML(){return this.srcdoc}});
+ const frame=new Function('document',read('theme/visual-frame.js')+';return visualFrame')({createElement});
+ const item={html:'<html><canvas></canvas></html>'};
+ const check=frame(item,'test',false,{theme:'light',probe:'testProbe',relay:'testRelay'}).srcdoc;
+ assert.match(check,/testProbe/);assert.match(check,/testRelay/);assert.match(check,/connect-src 'none'/);
+ assert.doesNotMatch(frame(item,'test').srcdoc,/testProbe|testRelay|art:ready/);
+ assert.doesNotMatch(lib.resources['assets/leads.js'].text,/inspectArtwork|relayArtworkCheck/)
+});
 const sample={g:0,name:'A field note',date:'2025-02-10',slug:'a-note',body:'I tested a lens.\n\n## Testing\n\n| Test | Time |\n| -- | -- |\n| A | 20 |\n\n```js\nlet a=3\n```',draft:true,note:'Repeat twice.',image:'images/test.png'};
 // Tiny synthetic 3 x 2 fixtures, no personal data. Compare encoded payloads
 // independently of the cleaner, including orientation and animation controls.
@@ -245,6 +278,22 @@ function gitMock(){
  }
  return {api,remote,updates,blobs}
 }
+test('Sync accepts an upgraded HTML file only when the Studio and GitHub copies agree',async()=>{
+ const git=gitMock(),name='images/one.viz.json',key='content/'+name;
+ const files={author:'A',posts:{'a-note':lib.writePost({...sample,image:'',asset:name,draft:false})}};
+ const version=attr=>Buffer.from(JSON.stringify({name:'one.html',format:'after-hours/1',html:'<html '+attr+'>Diagram</html>'}));
+ let bytes=version('');
+ const sync=owned=>lib.publishTree(files,{get:()=>bytes},owned,git.api,()=>{});
+ const initial=await sync({});
+ bytes=version('data-after-hours-theme="1"');
+ git.remote.set(key,'unrelated');
+ await assert.rejects(sync(initial.owned),/changed on GitHub/);
+ const id=createHash('sha1').update('blob '+bytes.length+'\0').update(bytes).digest('hex');
+ git.remote.set(key,id);
+ const adopted=await sync(initial.owned);
+ assert.equal(adopted.changed,false);assert.equal(adopted.owned[key],id);
+ assert.equal(git.updates.length,1)
+});
 test('Author profile photo appears in private examples, previews and static pages, with a circular initials fallback',async t=>{
  const {db,dir}=temporary(t),avatar='images/me.webp',image=Buffer.from('portrait');
  const save=photo=>db.write(db.read(),{kind:'profile',revision:db.read().revision,author:'Hayden V',bio:'',avatar:photo,links:[]});

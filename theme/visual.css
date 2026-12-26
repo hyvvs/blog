@@ -2,7 +2,8 @@
 /* Match the page behind transparent models and paper-white HTML.
    Keep the uploaded image, video and model materials in their own colours. */
 [data-theme=light] :is(.inlineStage,.layer:has(.visualFrame),.archiveView){background:var(--paper)}
-[data-theme=light] .visualFrame{background:#fff;mix-blend-mode:multiply}
+[data-theme=light] .visualFrame{background:#fff}
+[data-theme=light] .visualFrame:not(.embeddedMedia){mix-blend-mode:multiply}
 [data-theme=light] .rich .mediaError{color:var(--quiet)}
 [data-theme=light] .rich .live:focus-visible{outline-color:var(--focus)}
 [data-theme=light] canvas.model{filter:drop-shadow(0 1px 1px #13263245)}

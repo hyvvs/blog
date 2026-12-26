@@ -92,7 +92,7 @@ function mediaIssue(error){
  message.textContent=error.message;$('modal').scrollTop=0
 }
 function htmlPicker(point,library,previous){
- modal(previous?'Replace HTML':'Upload HTML','<p>Choose one trusted, offline HTML file. Scripts run in an isolated frame. Use inline code and embedded assets. Keep the packaged file under 5 MB. Publishing shares the filename and source.</p>'+
+ modal(previous?'Replace HTML':'Upload HTML','<p>Choose one trusted, offline HTML file. Studio checks dark and light previews in isolated frames. Use inline code and embedded assets. Keep the packaged file under 5 MB. Publishing shares the filename and source.</p>'+
   '<button class="light" id="chooseHTML">Choose HTML file</button><p>Copy this prompt for a new figure with just the controls your article needs. Replace the three phrases in brackets.</p>'+
   '<textarea aria-label="ChatGPT prompt" readonly rows="6" id="visualPrompt"></textarea><button class="border" id="copyPrompt">Copy ChatGPT prompt</button>',[
    ['Back',()=>{library.list();return false}]

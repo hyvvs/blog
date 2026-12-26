@@ -23,7 +23,7 @@ async function restoreCatalog(saved,uploaded){
 }
 
 function modePrompt(){
- return 'Put data-after-hours-modes="1" on the opening <html> tag. Use document.querySelector(\'meta[name="after-hours-view"]\')?.content === "cover" to detect a cover. Mark every group of controls with data-ah-controls. In a cover show only the artwork, without controls, labels or readouts. In articles let the figure fill the frame. Prefer direct manipulation. Include only controls the article needs, in one quiet row, with Pause/Play for motion. Keep author settings in Writing Studio. Omit extra panels, menus, toolbars and duplicate readouts. Add Explore + only if explicitly requested. If requested, Done × or Escape closes it without changing the camera, edits or playback. Use Home on the focused figure for Reset. Handle focus, keyboard, touch and widths down to 240 px. Add data-after-hours-theme="1" to the opening <html> tag. Use document.documentElement.dataset.ahTheme === "light" to detect light mode, otherwise start dark. On window event "after-hours-theme", read it again and redraw even when paused, preserving the camera, controls and time. For light mode use a white or transparent background, graphite labels, dark lines and deep accents with the same hues. Style the controls too. Implement these modes within the file. No parent messaging. Test both views for clipping.'
+ return 'Put data-after-hours-modes="1" on the opening <html> tag. Use document.querySelector(\'meta[name="after-hours-view"]\')?.content === "cover" to detect a cover. Mark every group of controls with data-ah-controls. In a cover show only the artwork, without controls, labels or readouts. In articles let the figure fill the frame. Prefer direct manipulation. Include only controls the article needs, in one quiet row, with Pause/Play for motion. Keep author settings in Writing Studio. Omit extra panels, menus, toolbars and duplicate readouts. Add Explore + only if explicitly requested. If requested, Done × or Escape closes it without changing the camera, edits or playback. Use Home on the focused figure for Reset. Handle focus, keyboard, touch and widths down to 240 px. Add data-after-hours-theme="1" to the opening <html> tag. Use document.documentElement.dataset.ahTheme === "light" to detect light mode, otherwise start dark. On window event "after-hours-theme", read it again and redraw even when paused, preserving the camera, controls and time. Design two native palettes for the same geometry. Dark page #000000, ink #f2f3f4, muted #adb5bc. Light page #f8f8f5, ink #151616, muted #535653. The reader blends white into light paper, so paint white or transparent in light mode. If you embed media use #f8f8f5 directly. Use deeper accents of the same hues in light mode. Use Space Grotesk with a system sans fallback, IBM Plex Mono with a monospace fallback for labels. Do not fetch fonts. Aim for text contrast of at least 4.5:1 and essential marks of at least 3:1. Set the palette before first paint. Style text, axes, grid, focus, buttons and canvas or SVG explicitly. Never invert the page or recolour photos, videos or GIFs. Do not depend on the OS theme. No parent messaging. Test dark, light and switching back while paused at narrow and wide sizes, in cover and article. Verify legibility, no clipping and no state reset.'
 }
 function settingsPrompt(){
  const example={speed:{type:'range',label:'Speed',min:.25,max:3,step:.25,value:1},ink:{type:'color',label:'Line',value:'#e2e8eb'},grid:{type:'toggle',label:'Grid',value:true},shape:{type:'select',label:'Shape',options:['Line','Dots'],value:'Line'}};
@@ -86,6 +86,8 @@ function settingForm(fields,onChange){
  }
 }
 
+// Remember inspected versions until reload, without running the rest of the library.
+const themeChecks=new Map();
 function openInteractives(point,selected){
  const target=post;
  let catalog,paths,search='',filter='all',busy=false;
@@ -122,7 +124,7 @@ function openInteractives(point,selected){
     const row=document.createElement('div'),open=document.createElement('button'),star=document.createElement('button');
     const f=info(path);
     row.className='vizRow';open.className='vizOpen';open.dataset.visual=path;
-    open.innerHTML='<span>'+esc(f.name)+'</span><small>'+esc([f.folder,f.description].filter(Boolean).join(' · ')||'Open preview')+'</small>';
+    open.innerHTML='<span>'+esc(f.name)+'</span><small>'+esc([themeChecks.get(path),f.folder,f.description].filter(Boolean).join(' · ')||'Open preview')+'</small>';
     star.className='vizStar';star.textContent=f.favorite?'★':'☆';star.setAttribute('aria-pressed',String(f.favorite));
     star.setAttribute('aria-label','Favourite '+f.name);star.title='Favourite';
     star.onclick=async()=>{
@@ -192,15 +194,27 @@ function openInteractives(point,selected){
     changed()?'New settings save a separate copy. Other figures stay unchanged.':
     'Use Library details to rename, describe or organise this item.'
   };
-  let timer;
+  let timer,checking=false;
+  function checkState(pending,review){
+   checking=pending;
+   $('buttons').firstChild.disabled=pending||busy;
+   if(path&&!fresh&&!changed()&&!pending)themeChecks.set(path,$('themeSupport').textContent+(review?' · Review':''))
+  }
   function refresh(){
+   clearTimeout(timer);
    if(!active(screen))return;
+   if(!scene){
+    stopMediaPreview();
+    previewCleanup=previewThemes(generate(),screen,checkState);
+    $('retryThemes').onclick=refresh;
+    hint();return
+   }
    const source=new Blob([JSON.stringify(generate())],{type:visualMime});
    const url=URL.createObjectURL(source);
    mediaPreview('html',url,original.name,()=>URL.revokeObjectURL(url));hint()
   }
   if(settings){
-   settingForm(fields,()=>{clearTimeout(timer);timer=setTimeout(refresh,100)});
+   settingForm(fields,()=>{if(!scene){previewCleanup?.(true);checkState(true)}clearTimeout(timer);timer=setTimeout(refresh,150)});
    $('vizReset').onclick=()=>{
     clearTimeout(timer);
     const values=JSON.parse(initial);
@@ -214,7 +228,7 @@ function openInteractives(point,selected){
   }
   refresh();
   async function commit(mode){
-   if(busy||uploading||saving)return;
+   if(busy||uploading||saving||mode==='insert'&&checking)return;
    const name=$('vizName').value.trim();
    if(!name){$('vizDetails').open=true;$('vizName').focus();mediaIssue(Error('Give this interactive a name.'));return}
    const duplicate=mode==='copy'||(!fresh&&changed());
@@ -237,6 +251,7 @@ function openInteractives(point,selected){
      items[next]=row;await saveCatalog(catalog,items)
     }
     if(next!==path)paths.unshift(next);
+    if(!scene&&!checking)themeChecks.set(next,$('themeSupport').textContent+($('themeAdvice').classList.contains('warn')?' · Review':''));
     if(mode==='insert'){
      if(point?.lead)point.commit(next);
      else useMedia(point,next,scene?mediaTitle('simulation:'+scene):item.name.replace(/\.html?$/i,'').replace(/[-_]+/g,' '));

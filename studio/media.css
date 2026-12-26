@@ -65,3 +65,16 @@
 #vizDetails summary{cursor:pointer}
 #vizDetails label{margin:10px 0}
 @media(max-width:480px){.vizBar{gap:6px}.vizBar button{padding:9px;font-size:13px}.vizOpen{font-size:16px}.vizOpen small{font-size:11px}#vizFields{gap:10px 12px}}
+
+/* Compare only the selected HTML upload. Keep both previews at article scale. */
+#modal:has(#themePair){width:min(94%,940px)}
+#themePair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+#themePair .cap{display:flex;justify-content:space-between;margin-bottom:7px;gap:6px;flex-wrap:wrap}
+#themePair .cap span{color:var(--quiet,#b6b8bb)}
+#themePair .themeStage{aspect-ratio:16/9;isolation:isolate;background:#000;overflow:hidden}
+#themePair [data-mode=light] .themeStage{background:#f8f8f5}
+#themePair [data-mode=light] .visualFrame:not(.embeddedMedia){background:white;mix-blend-mode:multiply}
+#themePair [data-mode=dark] .visualFrame{background:black;mix-blend-mode:normal}
+#retryThemes{font:12px Mono;color:var(--quiet,#ccc);padding:6px 0}
+#themeAdvice{margin-bottom:18px}
+@media(max-width:680px){#themePair{grid-template-columns:minmax(0,1fr)}}

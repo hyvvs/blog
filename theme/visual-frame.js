@@ -3,21 +3,30 @@
 // the colour mode. Neither document can request anything from its host.
 // Only a versioned opt-in on the root tag changes the host controls.
 // Never parse uploaded markup into the parent document.
-function visualModes(html){
+function visualRoot(html){
  const tag=html.match(/^\s*(?:<!doctype\s+html\s*>\s*)?(?:<!--[\s\S]*?-->\s*)*(<html\b[^>]*>)/i);
- return !!tag&&/\sdata-after-hours-modes\s*=\s*(?:"1"|'1')(?=\s|>)/i.test(tag[1])
+ return tag?.[1]||''
+}
+function visualModes(html){
+ return /\sdata-after-hours-modes\s*=\s*(?:"1"|'1')(?=\s|>)/i.test(visualRoot(html))
+}
+function visualTheme(html){
+ // Avoid applying a whole-document colour filter to embedded media.
+ const media=/<(?:img|image|video|picture)\b|data:(?:image|video)\/|new\s+Image\s*\(/i.test(html);
+ const native=/\sdata-after-hours-theme\s*=\s*(?:"1"|'1')(?=\s|>)/i.test(visualRoot(html));
+ return {media,native}
 }
 // Serialized into the innermost, sandboxed document before the file runs.
 // A native theme can redraw its own canvas. Existing dark diagrams get a
 // luminance reversal with hue correction, leaving pale backgrounds alone.
-function visualAppearance(initial){
+function visualAppearance(initial,media=false){
  const root=document.documentElement;
  const style=document.createElement('style');
  document.head.append(style);
  function update(theme){
   root.dataset.ahTheme=theme;
   style.textContent='';
-  if(theme==='light'&&document.body&&root.dataset.afterHoursTheme!=='1'){
+  if(theme==='light'&&document.body&&!media&&root.dataset.afterHoursTheme!=='1'){
    let shade=0;
    for(let el=document.elementFromPoint(2,2)||document.body;el;el=el.parentElement){
     const rgba=getComputedStyle(el).backgroundColor.match(/[\d.]+/g)?.map(Number);
@@ -40,7 +49,7 @@ function visualAppearance(initial){
   update(theme);dispatchEvent(new Event('after-hours-theme'))
  })
 }
-function visualFrame(item,title,cover=false){
+function visualFrame(item,title,cover=false,preview=null){
  const frame=document.createElement('iframe');
  frame.className='visualFrame';frame.title=title||item.name;
  frame.setAttribute('sandbox','allow-scripts');
@@ -53,8 +62,10 @@ function visualFrame(item,title,cover=false){
  inner.referrerPolicy='no-referrer';
  const context=visualModes(item.html)?'<meta name="after-hours-view" content="'+(cover?'cover':'article')+'">'+
   (cover?'<style>[data-ah-controls]{display:none!important}</style>':''):'';
- const initial=document.documentElement?.dataset.theme==='light'?'light':'dark';
- const init='<script>('+visualAppearance.toString()+')("'+initial+'")<\/script>';
+ const initial=preview?.theme||(document.documentElement?.dataset.theme==='light'?'light':'dark');
+ const {media}=visualTheme(item.html);
+ if(media)frame.className+=' embeddedMedia';
+ const init='<script>('+visualAppearance.toString()+')("'+initial+'",'+media+')<\/script>'+(preview?.probe||'');
  inner.srcdoc=head("'none'")+context+init+'@@focus@@'+'<style>html{background:#000;color:#eee}html:where([data-after-hours-theme="1"][data-ah-theme="light"]){background:white;color:#151616;color-scheme:light}body{margin:0}</style>'+item.html.replace(/^\s*<!doctype\s+html\s*>/i,'');
  // Opaque origins need "*" as the target. No credentials, ports,
  // identifiers or user data are ever forwarded in this direction.
@@ -64,7 +75,7 @@ function visualFrame(item,title,cover=false){
   frames[0]?.postMessage(event.data,'*')
  }
  const relay='<script>addEventListener("message",'+relayTheme.toString()+')<\/script>';
- frame.srcdoc=head('about:')+relay+'<style>body{margin:0;background:'+(initial==='light'?'white':'black')+'}iframe{display:block;width:100%;height:100vh;border:0}</style>'+inner.outerHTML;
+ frame.srcdoc=head('about:')+(preview?.relay||relay)+'<style>body{margin:0;background:'+(initial==='light'?'white':'black')+'}iframe{display:block;width:100%;height:100vh;border:0}</style>'+inner.outerHTML;
  return frame
 }
 function mountVisual(layer,src,title,signal,showScene,ownControls){

@@ -130,6 +130,7 @@ header nav #appearance{margin-inline:-9px -10px}
 [data-theme=light] #frame i:before,[data-theme=light] #frame i:after{background:var(--subtle)}
 [data-theme=light] #front .layer.rich:not(:has(video)) .ink{display:none}
 [data-theme=light] #front #frame .rich :is(canvas,.visualFrame){filter:saturate(.55)}
+[data-theme=light] #front #frame .rich .visualFrame.embeddedMedia{filter:none}
 [data-theme=light] #front #frame:hover .rich :is(canvas,.visualFrame){filter:none}
 [data-theme=light] .layer:has(img) .ink:before{background:none}
 [data-theme=light] #front .layer:has(img) .ink:after{opacity:.085}
