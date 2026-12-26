@@ -1218,3 +1218,45 @@ test('All reader routes and Studio offer one appearance switch and Preview follo
  assert.ok(!preview.includes('id="appearance"'));
  assert.ok(!preview.includes('after-hours:theme'))
 });
+
+test('Only the parent can change a sandboxed figure theme and native palettes skip automatic correction',()=>{
+ const appearance=new Function('document','parent','getComputedStyle','addEventListener','dispatchEvent',
+  read('theme/visual-frame.js')+';return visualAppearance');
+ for(const [background,native,adapt] of [
+  ['rgb(0, 0, 0)',false,true],['rgb(12, 12, 12)',false,true],
+  ['rgb(255, 255, 255)',false,false],['rgb(0, 0, 0)',true,false]
+ ]){
+  const root={dataset:native?{afterHoursTheme:'1'}:{}},style={},source={},events=[],handlers={};
+  const doc={documentElement:root,createElement:()=>style,head:{append(){}},body:root,elementFromPoint:()=>root};
+  const setup=appearance(doc,source,()=>({backgroundColor:background}),(k,fn)=>handlers[k]=fn,e=>events.push(e.type));
+  setup('dark');handlers.DOMContentLoaded();
+  handlers.message({source:{},data:'ah:light'});handlers.message({source,data:'light'});
+  assert.equal(root.dataset.ahTheme,'dark');
+  assert.equal(style.textContent,'');
+  handlers.message({source,data:'ah:light'});
+  assert.equal(root.dataset.ahTheme,'light');
+  assert.equal(style.textContent.includes('invert(1)'),adapt);
+  handlers.message({source,data:'ah:light'});handlers.message({source,data:'ah:dark'});
+  assert.equal(style.textContent,'');
+  assert.deepEqual(events,['after-hours-theme','after-hours-theme'])
+ }
+ const prompt=new Function(read('studio/interactives.js')+';return modePrompt()')();
+ for(const key of ['data-after-hours-theme="1"','dataset.ahTheme','after-hours-theme','paused'])assert.ok(prompt.includes(key))
+});
+
+test('All posts switches interactive stills in place and leaves photographs unchanged',()=>{
+ let day=false,update;
+ const doc={defaultView:{addEventListener(key,fn){assert.equal(key,'appearancechange');update=fn}}};
+ const feed=new Function('Image','IntersectionObserver','ResizeObserver','document','lightArtwork',
+  read('theme/archive.js')+';return archiveThumbnails("/")'
+ )(class {},class {disconnect(){}},class {},doc,()=>day);
+ const images=[],box={setAttribute(){},append(img){images.push(img)}};
+ const post={poster:'/night.webp',lightPoster:'/day.webp'};
+ feed.add(box,post);feed.add(box,{},'/photo.png');
+ assert.equal(images[0].src,'/night.webp');
+ day=true;update();assert.equal(images[0].src,'/day.webp');
+ feed.add(box,post);assert.equal(images[2].src,'/day.webp');
+ day=false;update();
+ assert.deepEqual(images.map(img=>img.src),['/night.webp','/photo.png','/night.webp']);
+ feed.reset();day=true;update();assert.equal(images[0].src,'/night.webp')
+});

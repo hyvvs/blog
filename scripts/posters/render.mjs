@@ -16,7 +16,7 @@ async function capture(browser,output,base,post){
    const req=route.request(),url=new URL(req.url());
    if(url.origin!==origin||req.frame()!==page.mainFrame())return route.abort();
    if(url.pathname==='/')return route.fulfill({contentType:'text/html',body:
-    '<!doctype html><link rel="stylesheet" href="'+base+'assets/style.css"><style>html{overflow:hidden;scrollbar-gutter:auto}</style><body></body>'});
+    '<!doctype html><link rel="stylesheet" href="'+base+'assets/style.css"><style>html{overflow:hidden;scrollbar-gutter:auto}:root[data-theme=light]{--paper:#fff}</style><body></body>'});
    const file=files.get(url.pathname);
    if(!file||!path.resolve(output,file).startsWith(output+path.sep))return route.abort();
    return route.fulfill({path:path.join(output,file)})
@@ -39,17 +39,32 @@ async function capture(browser,output,base,post){
   if(kind==='error')throw Error('media unavailable');
   // Give CSS, canvas and WebGL covers time to finish their initial layout.
   if(kind==='html')await page.waitForTimeout(600);
-  for(let attempt=0;attempt<2;attempt++){
-   const png=await page.screenshot({type:'png'});
-   const result=await page.evaluate(async data=>{
-    const img=new Image();img.src='data:image/png;base64,'+data;await img.decode();
-    return archiveStill(img)?.toDataURL('image/webp',.96).split(',')[1]
-   },png.toString('base64'));
-   if(result)return Buffer.from(result,'base64');
-   await page.evaluate(()=>{const v=document.querySelector('video');if(v)v.currentTime=v.duration*.5});
-   await page.waitForTimeout(700)
+  async function snapshot(){
+   for(let attempt=0;attempt<2;attempt++){
+    const png=await page.screenshot({type:'png'});
+    const result=await page.evaluate(async data=>{
+     const img=new Image();img.src='data:image/png;base64,'+data;await img.decode();
+     return archiveStill(img,lightArtwork())?.toDataURL('image/webp',.96).split(',')[1]
+    },png.toString('base64'));
+    if(result)return Buffer.from(result,'base64');
+    await page.evaluate(()=>{const v=document.querySelector('video');if(v)v.currentTime=v.duration*.5});
+    await page.waitForTimeout(700)
+   }
+   throw Error('blank frame')
   }
-  throw Error('blank frame')
+  const dark=await snapshot();
+  if(kind==='video')return {dark};
+  // Keep the exact same camera and playback position for both thumbnails.
+  await page.evaluate(()=>{
+   document.documentElement.dataset.theme='light';
+   window.dispatchEvent(new Event('appearancechange'))
+  });
+  if(kind==='html'){
+   const inner=page.frames().find(f=>f.parentFrame()?.parentFrame()===page.mainFrame());
+   if(!inner)throw Error('Missing custom view');
+   await inner.waitForFunction(()=>document.documentElement.dataset.ahTheme==='light')
+  }
+  return {dark,light:await snapshot()}
  }finally{clearTimeout(timer);await page.close()}
 }
 
@@ -65,14 +80,19 @@ export async function buildPosters(data,output,emit){
    const key=JSON.stringify([post.lead?.kind,post.lead?.src]);
    if(!cache.has(key)){
     try{
-     const bytes=await capture(browser,output,data.base,post);
-     const file='assets/previews/'+createHash('sha256').update(bytes).digest('hex').slice(0,20)+'.webp';
-     emit(file,bytes);cache.set(key,data.base+file)
+     const {dark,light}=await capture(browser,output,data.base,post);
+     const write=bytes=>{
+      const file='assets/previews/'+createHash('sha256').update(bytes).digest('hex').slice(0,20)+'.webp';
+      emit(file,bytes);return data.base+file
+     };
+     const pair={poster:write(dark)};
+     if(light)pair.lightPoster=write(light);
+     cache.set(key,pair)
     }catch(error){
      console.warn('Using browser preview for',post.slug,error.message.split('\n')[0]);continue
     }
    }
-   post.poster=cache.get(key)
+   Object.assign(post,cache.get(key))
   }
   console.log('Archive thumbnails:',rich.filter(p=>p.poster).length,'of',rich.length)
  }catch(error){

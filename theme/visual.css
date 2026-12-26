@@ -1,4 +1,12 @@
 .visualFrame{display:block;width:100%;height:100%;border:0;background:#000;color-scheme:dark}
+/* Match the page behind transparent models and paper-white HTML.
+   Keep the uploaded image, video and model materials in their own colours. */
+[data-theme=light] :is(.inlineStage,.layer:has(.visualFrame),.archiveView){background:var(--paper)}
+[data-theme=light] .visualFrame{background:#fff;mix-blend-mode:multiply}
+[data-theme=light] .rich .mediaError{color:var(--quiet)}
+[data-theme=light] .rich .live:focus-visible{outline-color:var(--focus)}
+[data-theme=light] canvas.model{filter:drop-shadow(0 1px 1px #13263245)}
+[data-theme=light] #mediaDemo{--paper:var(--surface)}
 .layer.rich .visualFrame{position:absolute;inset:0}
 #front .visualFrame{pointer-events:none;filter:saturate(.17) contrast(1.13) brightness(.89)}
 #front #frame:hover .visualFrame{filter:saturate(.65) contrast(1.06)}

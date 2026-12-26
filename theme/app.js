@@ -6,6 +6,7 @@ let active='',depth=0,angle=-.48,tilt=.43,mode=2,paused=reduce.matches,time=0,dr
 const cv=document.createElement('canvas'),ctx=cv.getContext('2d');cv.width=1200;cv.height=680;cv.setAttribute('aria-label','A three-dimensional point lattice oscillating in standing waves');
 vis.wave=document.createElement('div');vis.wave.className='layer';cv.className='live';vis.wave.append(cv);
 function renderWave(){paintStanding(ctx,angle,tilt,mode,time)}
+window.addEventListener('appearancechange',()=>{if(active==='wave')renderWave()});
 let last=0;
 function wave(t){if(active==='wave'&&!paused&&!document.hidden&&t-last>30){time+=Math.min(.06,(t-last)*.00115);last=t;renderWave()}requestAnimationFrame(wave)}
 requestAnimationFrame(wave);

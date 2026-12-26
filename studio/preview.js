@@ -17,7 +17,11 @@ function previewReader(origin,start){
  const pair=new MessageChannel(),port=pair.port1;
  let started=false;
  port.onmessage=({data:files})=>{
-  if(files==='dark'||files==='light'){document.documentElement.dataset.theme=files;return}
+  if(files==='dark'||files==='light'){
+   document.documentElement.dataset.theme=files;
+   window.dispatchEvent(new Event('appearancechange'));
+   return
+  }
   if(started||!(files instanceof Map))return;
   started=true;
   for(const [path,setters] of sources){

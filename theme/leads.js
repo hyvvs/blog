@@ -20,16 +20,22 @@ function mesh(){
  }
  return rings
 }
-let rings=mesh();
+let rings=mesh(),paper;
 function paint(angle,tilt,zoom){
  const ca=Math.cos(angle),sa=Math.sin(angle),ct=Math.cos(tilt),st=Math.sin(tilt);
  const fit=Math.min(3.12,365/(146*Math.abs(st)+44*ct+14));
- ctx.fillStyle='#000';ctx.fillRect(0,0,1440,816);
+ const day=lightArtwork();
+ clearArtwork(ctx);
+ if(day){
+  paper??=getComputedStyle(document.documentElement).getPropertyValue('--paper').trim()||'#fff';
+  ctx.fillStyle=paper
+ }
  for(const ring of rings)ring.depth=ct*(ring.x*sa+ring.y*ca)-st*ring.z;
  rings.sort((a,b)=>a.depth-b.depth);
  for(const ring of rings){
   const light=Math.round(36+188*(ring.depth+156)/312);
-  ctx.strokeStyle='rgb('+Math.floor(light*.66)+','+Math.floor(light*.91)+','+Math.min(255,light+26)+')';
+  ctx.strokeStyle=day?'rgb('+(224-light)+','+(242-light)+','+(252-light)+')':
+   'rgb('+Math.floor(light*.66)+','+Math.floor(light*.91)+','+Math.min(255,light+26)+')';
   ctx.lineWidth=2.1;ctx.beginPath();
   for(let j=0;j<ring.points.length;j++){
    const [x,y,z]=ring.points[j],dx=ca*x-sa*y,dy=sa*x+ca*y;
@@ -126,7 +132,8 @@ function createLead(p,base,reduced,figure=null,state={},host=null){
   button('Restart',custom.reset)
  }else if(kind.startsWith('graph:')){
   canvas=document.createElement('canvas');canvas.className='live curve';layer.append(canvas,ink);
-  graphView(canvas,tools,button,decodeURIComponent(kind.slice(6)),state,()=>article)
+  const redraw=graphView(canvas,tools,button,decodeURIComponent(kind.slice(6)),state,()=>article);
+  window.addEventListener('appearancechange',redraw,{signal})
  }else if(kind==='video'){
   video=document.createElement('video');video.muted=video.defaultMuted=video.loop=video.playsInline=true;
   video.preload='auto';video.setAttribute('aria-label',alt);
@@ -148,6 +155,8 @@ function createLead(p,base,reduced,figure=null,state={},host=null){
   canvas=document.createElement('canvas');canvas.className='live';
   layer.append(canvas,ink);
   const draw=()=>paint?.(angle,tilt,zoom,0);
+  if(kind!=='model')window.addEventListener('appearancechange',draw,{signal});
+  else canvas.classList.add('model');
   const limit=t=>Math.max(-1.48,Math.min(1.48,t));
   const scale=f=>{zoom=Math.min(2.2,Math.max(.5,f*zoom));draw()};
   const reset=()=>{angle=yaw;tilt=pitch;zoom=cfg?.zoom??1;if(steering){time=initialTime;edit(Number(cfg?.dose??1))}if(experiment){time=0;edit(cfg?initialMode:0)}

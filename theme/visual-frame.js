@@ -1,10 +1,44 @@
 // The outer sandbox restricts the inner frame's navigations. Within it,
-// a separate opaque document runs the HTML without any parent messaging API.
+// a separate opaque document runs the HTML. The only signal sent down is
+// the colour mode. Neither document can request anything from its host.
 // Only a versioned opt-in on the root tag changes the host controls.
 // Never parse uploaded markup into the parent document.
 function visualModes(html){
  const tag=html.match(/^\s*(?:<!doctype\s+html\s*>\s*)?(?:<!--[\s\S]*?-->\s*)*(<html\b[^>]*>)/i);
  return !!tag&&/\sdata-after-hours-modes\s*=\s*(?:"1"|'1')(?=\s|>)/i.test(tag[1])
+}
+// Serialized into the innermost, sandboxed document before the file runs.
+// A native theme can redraw its own canvas. Existing dark diagrams get a
+// luminance reversal with hue correction, leaving pale backgrounds alone.
+function visualAppearance(initial){
+ const root=document.documentElement;
+ const style=document.createElement('style');
+ document.head.append(style);
+ function update(theme){
+  root.dataset.ahTheme=theme;
+  style.textContent='';
+  if(theme==='light'&&document.body&&root.dataset.afterHoursTheme!=='1'){
+   let shade=0;
+   for(let el=document.elementFromPoint(2,2)||document.body;el;el=el.parentElement){
+    const rgba=getComputedStyle(el).backgroundColor.match(/[\d.]+/g)?.map(Number);
+    if(!rgba||rgba[3]<.8)continue;
+    shade=(rgba[0]+rgba[1]+rgba[2])/3;
+    break
+   }
+   if(shade<110){
+    const contrast=255/(255-2*Math.min(shade,48));
+    style.textContent='html{filter:invert(1) hue-rotate(180deg) contrast('+contrast+')!important}'
+   }
+  }
+ }
+ update(initial);
+ addEventListener('DOMContentLoaded',()=>update(root.dataset.ahTheme));
+ addEventListener('message',event=>{
+  if(event.source!==parent||!['ah:dark','ah:light'].includes(event.data))return;
+  const theme=event.data.slice(3);
+  if(theme===root.dataset.ahTheme)return;
+  update(theme);dispatchEvent(new Event('after-hours-theme'))
+ })
 }
 function visualFrame(item,title,cover=false){
  const frame=document.createElement('iframe');
@@ -19,17 +53,30 @@ function visualFrame(item,title,cover=false){
  inner.referrerPolicy='no-referrer';
  const context=visualModes(item.html)?'<meta name="after-hours-view" content="'+(cover?'cover':'article')+'">'+
   (cover?'<style>[data-ah-controls]{display:none!important}</style>':''):'';
- inner.srcdoc=head("'none'")+context+'@@focus@@'+'<style>html{background:#000;color:#eee}body{margin:0}</style>'+item.html.replace(/^\s*<!doctype\s+html\s*>/i,'');
- frame.srcdoc=head('about:')+'<style>body{margin:0;background:#000}iframe{display:block;width:100%;height:100vh;border:0}</style>'+inner.outerHTML;
+ const initial=document.documentElement?.dataset.theme==='light'?'light':'dark';
+ const init='<script>('+visualAppearance.toString()+')("'+initial+'")<\/script>';
+ inner.srcdoc=head("'none'")+context+init+'@@focus@@'+'<style>html{background:#000;color:#eee}html:where([data-after-hours-theme="1"][data-ah-theme="light"]){background:white;color:#151616;color-scheme:light}body{margin:0}</style>'+item.html.replace(/^\s*<!doctype\s+html\s*>/i,'');
+ // Opaque origins need "*" as the target. No credentials, ports,
+ // identifiers or user data are ever forwarded in this direction.
+ function relayTheme(event){
+  if(event.source!==parent||!document.body||!['ah:dark','ah:light'].includes(event.data))return;
+  document.body.style.background=event.data==='ah:light'?'white':'black';
+  frames[0]?.postMessage(event.data,'*')
+ }
+ const relay='<script>addEventListener("message",'+relayTheme.toString()+')<\/script>';
+ frame.srcdoc=head('about:')+relay+'<style>body{margin:0;background:'+(initial==='light'?'white':'black')+'}iframe{display:block;width:100%;height:100vh;border:0}</style>'+inner.outerHTML;
  return frame
 }
 function mountVisual(layer,src,title,signal,showScene,ownControls){
  const note=document.createElement('small');
  note.textContent='Loading interactive…';layer.prepend(note);
  let open=false,modes=false,visual,frame;
+ const sync=()=>frame?.contentWindow?.postMessage(lightArtwork()?'ah:light':'ah:dark','*');
+ document.defaultView?.addEventListener('appearancechange',sync,{signal});
  function reset(){
   if(!visual||signal.aborted)return;
   frame?.remove();frame=visualFrame(visual,title,!open);
+  frame.onload=sync;
   frame.inert=!open;note.remove();layer.prepend(frame)
  }
  async function load(){

@@ -37,8 +37,10 @@ function steeringView(canvas,options={}){
  const {planes:base,centre}=steeringPass(0,options);
  const ctx=canvas.getContext('2d');
  canvas.width=1440;canvas.height=816;
- const warm=rgb(options.warm||'#ff9f4a'),cool=rgb(options.cool||'#54c7ff'),white='201,218,229';
- const colour=x=>x>0?warm:x<0?cool:white;
+ const dark=[rgb(options.warm||'#ff9f4a'),rgb(options.cool||'#54c7ff'),'201,218,229'];
+ // Keep the hue of hand-picked signals while giving them enough contrast on paper.
+ const ink=hex=>rgb(hex).split(',').map(n=>Math.round(n*.68)).join(',');
+ const day=[options.warm?ink(options.warm):'184,77,6',options.cool?ink(options.cool):'0,100,161','23,44,57'];
  let planes,edges,points,camera;
  function change(dose){
   camera=null;
@@ -92,13 +94,16 @@ function steeringView(canvas,options={}){
    for(const p of points){p.u=720+p.u*fit;p.v=408+p.v*fit}
    points.sort((a,b)=>a.depth-b.depth)
   }
-  ctx.fillStyle='#000';ctx.fillRect(0,0,1440,816);
+  clearArtwork(ctx);
+  const [warm,cool,neutral]=lightArtwork()?day:dark;
+  const colour=x=>x>0?warm:x<0?cool:neutral;
+  const pulse=lightArtwork()?'#111a20':'#fff';
   // One pulse is a forward pass. Faint residual colour preserves its full
   // path between pulses and when reduced motion starts the scene paused.
   const cursor=time%(layers+1);
   const peaks=planes.map((_,i)=>Math.exp(-5*(cursor-i)**2));
   for(const {a,b,strength} of edges){
-   const t=cursor-a.layer,c=strength?colour(b.diff):white;
+   const t=cursor-a.layer,c=strength?colour(b.diff):neutral;
    const glow=t>=0&&t<1;
    stroke(a.u,a.v,b.u,b.v,rgba(c,.078+.39*strength),.9+strength*1.35);
    if(!glow)continue;
@@ -106,12 +111,12 @@ function steeringView(canvas,options={}){
    const x=a.u+dx*t,y=a.v+dy*t,s=Math.max(0,t-.32);
    stroke(a.u+s*dx,a.v+s*dy,x,y,rgba(c,.42+strength*.56),1.8+strength*2);
    if(strength)flare(x,y,13+strength*11,c,.5);
-   disc(x,y,2.5+strength*2.4,'#fff')
+   disc(x,y,2.5+strength*2.4,pulse)
   }
   for(const p of points){
    const k=p.strength,light=peaks[p.layer],m=Math.abs(p.value);
    const level=.29+.45*m+.2*(p.depth+600)/1200;
-   const c=k?colour(p.diff):white;
+   const c=k?colour(p.diff):neutral;
    const r=(1.28+1.55*m+light*1.8+k*2.65)*p.scale*zoom;
    if(k>.12)flare(p.u,p.v,r*(4+light*2),c,k*(.58+light*.4));
    disc(p.u,p.v,r,rgba(c,level+.42*light+.66*k))
@@ -120,7 +125,7 @@ function steeringView(canvas,options={}){
    const p=planes[layer][centre],c=colour(p.diff);
    const r=layer===2?16:11;
    flare(p.u,p.v,layer===2?57:29,c,.74);
-   disc(p.u,p.v,5.4,'#fff');
+   disc(p.u,p.v,5.4,pulse);
    ctx.beginPath();ctx.arc(p.u,p.v,r,0,Math.PI*2);
    ctx.strokeStyle=rgba(c,.98);ctx.lineWidth=2;ctx.stroke()
   }

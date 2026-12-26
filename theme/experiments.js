@@ -30,14 +30,15 @@ function experimentView(canvas,kind){
   return 'ρ = '+k
  }
  function paint(yaw,tilt,zoom,time){
-  ctx.fillStyle='#000';ctx.fillRect(0,0,1200,680);
+  const day=lightArtwork();
+  clearArtwork(ctx);
   const c=Math.cos(yaw),s=Math.sin(yaw),ct=Math.cos(tilt),st=Math.sin(tilt);
   const project=([x,y,z])=>{
    const d=x*s+z*c,scale=zoom*(pendulum?430:10.4);
    return [600+(x*c-z*s)*scale,(pendulum?95:340)+(y*ct-d*st)*scale]
   };
   function path(start,end,alpha,width){
-   ctx.beginPath();ctx.strokeStyle='rgba(204,222,235,'+alpha+')';ctx.lineWidth=width;
+   ctx.beginPath();ctx.strokeStyle=(day?'rgba(14,44,58,':'rgba(204,222,235,')+alpha+')';ctx.lineWidth=width;
    for(let i=start;i<=end;i++){
     const [x,y]=project(points[i]);if(i===start)ctx.moveTo(x,y);else ctx.lineTo(x,y)
    }
@@ -47,8 +48,8 @@ function experimentView(canvas,kind){
   const [x,y]=project(points[i]);
   if(pendulum){
    path(0,900,.28,2);
-   ctx.beginPath();ctx.moveTo(600,95);ctx.lineTo(x,y);ctx.strokeStyle='#c2d0d7';ctx.lineWidth=3;ctx.stroke();
-   ctx.beginPath();ctx.arc(600,95,7,0,2*Math.PI);ctx.fillStyle='#eee';ctx.fill()
+   ctx.beginPath();ctx.moveTo(600,95);ctx.lineTo(x,y);ctx.strokeStyle=day?'#425660':'#c2d0d7';ctx.lineWidth=3;ctx.stroke();
+   ctx.beginPath();ctx.arc(600,95,7,0,2*Math.PI);ctx.fillStyle=day?'#1e2b30':'#eee';ctx.fill()
   }else path(0,points.length-1,.48,1.7);
   for(let j=0;j<12;j++){
    const a=i-j*(pendulum?6:38);
@@ -56,7 +57,7 @@ function experimentView(canvas,kind){
    path(Math.max(0,a-(pendulum?6:38)),a,1-j/12,3.5)
   }
   const r=pendulum?32:8,gradient=ctx.createRadialGradient(x-.32*r,y-.38*r,0,x,y,r);
-  gradient.addColorStop(0,'white');gradient.addColorStop(1,pendulum?'#657681':'#c3dfea');
+  gradient.addColorStop(0,'white');gradient.addColorStop(1,day?'#263b45':pendulum?'#657681':'#c3dfea');
   ctx.beginPath();ctx.arc(x,y,r,0,Math.PI*2);ctx.fillStyle=gradient;ctx.fill()
  }
  return {paint,change}
@@ -74,8 +75,9 @@ function graphView(canvas,tools,button,formula,state,isActive){
  const line=(x,y,u,v)=>{ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(u,v);ctx.stroke()};
  function draw(){
   const scale=600/span,step=span>=15?5:span>=5?1:span>=2?.5:.2;
-  ctx.fillStyle='#000';ctx.fillRect(0,0,1200,680);
-  ctx.strokeStyle='#25282a';ctx.lineWidth=1.5;ctx.fillStyle='#b9bdbf';ctx.font='24px monospace';
+  const day=lightArtwork();
+  clearArtwork(ctx);
+  ctx.strokeStyle=day?'#d8dcdd':'#25282a';ctx.lineWidth=1.5;ctx.fillStyle=day?'#505b60':'#b9bdbf';ctx.font='24px monospace';
   for(let i=-Math.floor(span/step);i<=span/step;i++){
    const n=i*step,x=600+n*scale,y=340-n*scale;
    line(x,0,x,680);line(0,y,1200,y);
@@ -84,8 +86,8 @@ function graphView(canvas,tools,button,formula,state,isActive){
     if(y>38&&y<660)ctx.fillText(fmt(n),611,y-6)
    }
   }
-  ctx.strokeStyle='#85898e';line(0,340,1200,340);line(600,0,600,680);
-  ctx.strokeStyle='#e3eef6';ctx.lineWidth=4;ctx.beginPath();
+  ctx.strokeStyle=day?'#788287':'#85898e';line(0,340,1200,340);line(600,0,600,680);
+  ctx.strokeStyle=day?'#172d3a':'#e3eef6';ctx.lineWidth=4;ctx.beginPath();
   let last=Infinity;
   for(let col=0;col<=1200;col++){
    const y=340-scale*evaluate((col-600)/scale,factor);
@@ -96,7 +98,7 @@ function graphView(canvas,tools,button,formula,state,isActive){
   }
   ctx.stroke();
   const value=evaluate(point,factor),x=600+point*scale,y=340-value*scale;
-  ctx.fillStyle=ctx.strokeStyle='#ffae65';ctx.lineWidth=2;line(x,0,x,680);
+  ctx.fillStyle=ctx.strokeStyle=day?'#b24a0d':'#ffae65';ctx.lineWidth=2;line(x,0,x,680);
   if(Number.isFinite(y)&&y>=0&&y<=680){ctx.beginPath();ctx.arc(x,y,9,0,Math.PI*2);ctx.fill()}
   slider.value=factor;out.textContent='a '+fmt(factor)+'  /  x '+fmt(point)+'  /  y '+fmt(value);
   Object.assign(state,{factor,span,point})
@@ -121,5 +123,6 @@ function graphView(canvas,tools,button,formula,state,isActive){
   else return;
   e.preventDefault()
  };
- draw()
+ draw();
+ return draw
 }

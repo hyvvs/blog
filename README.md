@@ -4,7 +4,7 @@ A personal technical journal and portfolio for **hyvvs**. Projects, Writing, Stu
 
 ## Daily use
 
-**Light and dark modes.** Choose the sun in the header to switch to light mode. Choose the moon to return to dark mode. Dark is the default. The public journal and private Studio each remember your choice in that browser when local storage is available. Studio’s switch also updates an open Preview, including at phone width. Changing modes leaves drafts, the published page and other readers’ preferences alone. Photographs, models and custom artwork keep their own colours.
+**Light and dark modes.** Choose the sun in the header to switch to light mode. Choose the moon to return to dark mode. Dark is the default. The public journal and private Studio each remember your choice in that browser when local storage is available. Studio’s switch also updates an open Preview, including at phone width. Changing modes leaves drafts, the published page and other readers’ preferences alone. Photographs and video keep their original colours. Interactive figures follow the selected mode.
 
 Open your private Studio bookmark at `/studio/` on the protected Cloudflare Worker. Sign in with the approved Cloudflare account. The application allows one verified email through the Cloudflare identity provider for 24 hours. On a phone, **Posts +** opens the sidebar.
 
@@ -206,7 +206,26 @@ An **Explore +** panel is optional. Ask for it explicitly if readers need a seco
 
 On the index and collection pages, compatible figures show just the artwork. Older uploads keep their original controls and **Restart**. Use **Upload HTML** to keep a separate library version when revising a file.
 
-For custom authors, put `data-after-hours-modes="1"` on the opening `<html>` tag. Studio and the updated reader inject `<meta name="after-hours-view" content="cover">` for an index or collection and `content="article"` for interactive use. Assume article if the tag is absent. Mark control groups with `data-ah-controls` and omit labels drawn into the cover. The file handles its own interactions, focus, keyboard controls and reset in the existing sandbox. Switching modes must preserve state. A cover-to-article navigation loads a fresh instance. No messages cross the frame boundary.
+For custom authors, put `data-after-hours-modes="1"` on the opening `<html>` tag. Studio and the updated reader inject `<meta name="after-hours-view" content="cover">` for an index or collection and `content="article"` for interactive use. Assume article if the tag is absent. Mark control groups with `data-ah-controls` and omit labels drawn into the cover. The file handles its own interactions, focus, keyboard controls and reset in the existing sandbox. Switching modes must preserve state. A cover-to-article navigation loads a fresh instance. The host sends only the light or dark setting down to the isolated figure. The figure needs no access to the page, storage or network.
+
+### Light mode for interactive figures
+
+The sun and moon switch changes covers, inline figures, the media picker, Preview and All posts. Models keep their materials and lighting. Built-in scenes use darker marks on light paper. Changing the theme does not restart a mounted figure.
+
+Studio automatically adjusts older dark HTML diagrams for light backgrounds. It leaves the original file alone. Check both modes if the file draws an opaque background, includes a photograph or uses colour as a measurement. Automatic contrast can change the appearance of colours.
+
+For precise control, the **ChatGPT prompt** now requests both palettes. Put `data-after-hours-theme="1"` on the opening `<html>` tag to take charge of the colours. Use `html[data-ah-theme="light"]` for CSS and redraw a canvas on the `after-hours-theme` window event, even when paused. Use a white or transparent light background so the page colour shows through.
+
+```js
+function repaint() {
+  const light = document.documentElement.dataset.ahTheme === 'light'
+  drawCurrentFrame(light)
+}
+window.addEventListener('after-hours-theme', repaint)
+repaint()
+```
+
+Replace `drawCurrentFrame` with your own drawing function. Keep the same camera, simulation time and controls. Outside the journal, the missing setting defaults to dark.
 
 ### Reuse and revise
 
